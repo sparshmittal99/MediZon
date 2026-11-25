@@ -151,6 +151,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/monitoring/**").permitAll()
                 // The Android app's background sync and alarm screen: a bearer sync token, checked in AppApi
                 .requestMatchers("/api/app/schedule", "/api/app/doses", "/api/app/push-token").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/app/page-state").permitAll()
                 .requestMatchers("/api/app/link", "/api/app/unlink").hasRole("CUSTOMER")
                 // Razorpay's webhook: signed with the webhook secret, checked in RazorpayWebhookApi
                 .requestMatchers(HttpMethod.POST, com.medizon.api.RazorpayWebhookApi.PATH).permitAll()

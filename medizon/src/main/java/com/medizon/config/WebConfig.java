@@ -1,6 +1,7 @@
 package com.medizon.config;
 
 import com.medizon.service.FileStorageService;
+import com.medizon.web.AppPageCache;
 import com.medizon.web.PhoneRequiredInterceptor;
 import com.medizon.web.VisitInterceptor;
 import lombok.RequiredArgsConstructor;
@@ -19,6 +20,7 @@ public class WebConfig implements WebMvcConfigurer {
     private final VisitInterceptor visitInterceptor;
     private final PhoneRequiredInterceptor phoneRequired;
     private final FileStorageService fileStorage;
+    private final AppPageCache appPageCache;
 
     /**
      * Uploaded medicine images are public, unlike prescription files. Each upload gets a new random name and a file is
@@ -46,6 +48,11 @@ public class WebConfig implements WebMvcConfigurer {
                 .excludePathPatterns("/account/phone", "/account/secure", "/logout", "/login", "/login/**", "/oauth2/**",
                         "/api/**", "/error", "/help", "/css/**", "/js/**", "/images/**", "/fonts/**", "/uploads/**",
                         "/favicon*", "/apple-touch-icon*", "/.well-known/**", "/admin/**",
+                        FileStorageService.MEDICINE_IMAGE_PATH + "**");
+        // Android app: Back shows the kept page at once (pages only)
+        registry.addInterceptor(appPageCache)
+                .addPathPatterns("/**")
+                .excludePathPatterns("/api/**", "/error", "/css/**", "/js/**", "/images/**", "/fonts/**", "/uploads/**",
                         FileStorageService.MEDICINE_IMAGE_PATH + "**");
     }
 }

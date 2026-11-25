@@ -406,8 +406,9 @@
         try { if (window.mzPageBusy && window.mzPageBusy()) return true; } catch (e) { return true; }
         return false;
     };
-    const refresh = () => {
-        if (holdRefresh()) return false;
+    // force: the page belongs to someone else or another location (only payment still holds it)
+    const refresh = (force) => {
+        if (force ? (refreshing || /\/(checkout|payment)(\/|$)/.test(path)) : holdRefresh()) return false;
         refreshing = true;
         try {
             sessionStorage.setItem(SOFT_KEY, location.href);
@@ -427,6 +428,42 @@
     window.addEventListener('online', () => { if (wentOffline) { wentOffline = false; setTimeout(refresh, 600); } });
     // Shown again from the back/forward cache after a while
     window.addEventListener('pageshow', (e) => { if (e.persisted && Date.now() - loadedAt > RESUME_AFTER_MS) refresh(); });
+
+    // ---- Back shows the kept page at once (AppPageCache on the server), then makes sure it's still current ----
+    // The page says what it was built from: who was looking, their location and visitor cart (mz_page_key) and the
+    // newest change it shows (mz_page_v). A different viewer refreshes at once; newer data refreshes in place when
+    // the user isn't busy with the page. The kept page's CSRF token may be from an earlier session: swap in today's.
+    const pageKey = meta('mz_page_key');
+    const checkKept = () => {
+        // Hidden by app-kept.js (someone else's page, or signed out since): it shows only once checked
+        const hidden = !!(window.mzKept && window.mzKept.hidden());
+        const show = () => { if (window.mzKept) window.mzKept.show(); };
+        const fresh = () => { if (!refresh(true)) location.replace(location.href); };
+        fetch(base + 'api/app/page-state', { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } })
+            .then(r => (r.ok ? r.json() : null))
+            .then(s => {
+                if (!s) { if (hidden) fresh(); return; }
+                if (s.csrf) {
+                    const tag = document.querySelector('meta[name="_csrf"]');
+                    if (tag) tag.content = s.csrf;
+                    document.querySelectorAll(`input[type="hidden"][name="${s.csrfParam || '_csrf'}"]`).forEach(i => { i.value = s.csrf; });
+                }
+                if (s.key !== pageKey) { fresh(); return; }
+                show();
+                if (Number(s.version) > Number(meta('mz_page_v') || 0)) {
+                    let tries = 0;
+                    const when = () => { if (!refresh() && ++tries < 60) setTimeout(when, 2000); };
+                    when();
+                }
+            })
+            // Offline: the kept page is the best there is - unless it's hidden, then the app's offline screen
+            .catch(() => { if (hidden) fresh(); });
+    };
+    if (pageKey) {
+        const nav = performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
+        if (nav && nav.type === 'back_forward') checkKept();
+        window.addEventListener('pageshow', (e) => { if (e.persisted) checkKept(); });
+    }
     // Left open and untouched
     ['touchstart', 'keydown', 'input', 'scroll'].forEach(t => window.addEventListener(t, () => { touchedAt = Date.now(); }, { passive: true, capture: true }));
     setInterval(() => {

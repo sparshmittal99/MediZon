@@ -7,12 +7,14 @@ import com.medizon.service.AppScheduleService;
 import com.medizon.service.BusinessException;
 import com.medizon.service.CurrentUser;
 import com.medizon.service.DeviceService;
+import com.medizon.web.AppPageCache;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
+import org.springframework.security.web.csrf.CsrfToken;
 import org.springframework.web.bind.annotation.*;
 
 import java.time.LocalDateTime;
@@ -35,6 +37,7 @@ public class AppApi {
     private final AppScheduleService app;
     private final DeviceService deviceService;
     private final CurrentUser currentUser;
+    private final AppPageCache pageCache;
 
     /** A sync token for this device (the app's WebView), and the account it belongs to. */
     @PostMapping("/link")
@@ -42,6 +45,16 @@ public class AppApi {
         User user = currentUser.get();
         NotificationDevice device = deviceService.current(user, request, response);
         return Map.of("token", app.link(device), "account", user.getId().toString());
+    }
+
+    /**
+     * A page the app showed again from Back asks whether it's still current (AppPageCache): it refreshes when the key
+     * or version differs. Also a fresh CSRF token, since the kept page's may belong to an earlier session.
+     */
+    @GetMapping("/page-state")
+    public Map<String, Object> pageState(HttpServletRequest request, CsrfToken csrf) {
+        return Map.of("key", pageCache.key(request), "version", pageCache.version(),
+                "csrfParam", csrf.getParameterName(), "csrf", csrf.getToken());
     }
 
     @PostMapping("/unlink")

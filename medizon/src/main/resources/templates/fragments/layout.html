@@ -26,6 +26,12 @@
     <th:block th:if="${inApp == true}">
         <meta name="theme-color" content="#0B3B31">
         <meta name="mz_account" sec:authorize="hasRole('CUSTOMER')" th:content="${me != null} ? ${me.id} : ''">
+        <!-- What this page was built from; Back shows it from the app's cache and app.js checks it's still current -->
+        <meta name="mz_page_key" th:if="${appPageKey != null}" th:content="${appPageKey}">
+        <meta name="mz_page_v" th:if="${appPageVersion != null}" th:content="${appPageVersion}">
+        <meta name="mz_page_user" th:if="${appPageUser != null}" th:content="${appPageUser}">
+        <!-- Before the page paints: a kept page of an account the phone isn't signed in as stays hidden (app.js checks) -->
+        <script th:if="${appPageKey != null}" th:src="@{/js/app-kept.js}"></script>
         <link th:href="@{/css/app.css}" rel="stylesheet">
     </th:block>
 </head>

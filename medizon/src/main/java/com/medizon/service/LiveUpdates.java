@@ -73,6 +73,11 @@ public class LiveUpdates implements PostInsertEventListener, PostUpdateEventList
         return user.isStaff() ? Math.max(v, staffStamp.get()) : v;
     }
 
+    /** The newest catalogue change: what a visitor's pages show. */
+    public long everyoneVersion() {
+        return everyoneStamp.get();
+    }
+
     @Override public void onPostInsert(PostInsertEvent event) { record(event.getEntity()); }
     @Override public void onPostUpdate(PostUpdateEvent event) { record(event.getEntity()); }
     @Override public void onPostDelete(PostDeleteEvent event) { record(event.getEntity()); }
