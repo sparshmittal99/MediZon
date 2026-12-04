@@ -148,7 +148,7 @@ public class ReturnService {
     public ReturnRequest request(User user, Long orderId, ReturnKind kind, List<Long> itemIds, List<Integer> quantities,
                                  ReturnReason reason, String details, List<MultipartFile> images, ReturnPickupForm pickup) {
         ReturnKind kd = kind == null ? ReturnKind.RETURN : kind;
-        Order o = orderService.getForUser(orderId, user);
+        Order o = lockedOrder(orderService.getForUser(orderId, user));
         blocker(o).ifPresent(b -> { throw new BusinessException(b); });
         if (reason == null) throw new BusinessException("Choose a reason for the " + kd.getNoun() + ".");
         if (!kd.allows(reason)) {
@@ -374,8 +374,13 @@ public class ReturnService {
                                          ReturnReason reason, String customerNote, String staffNote, LocalDate pickupDay,
                                          ReturnPickupForm refund) {
         ReturnKind kd = kind == null ? ReturnKind.RETURN : kind;
-        Order o = orderService.get(orderId);
+        Order o = lockedOrder(orderService.get(orderId));
         staffBlocker(o).ifPresent(b -> { throw new BusinessException(b); });
+        // A UPI ID or bank account typed by staff could be anyone's: only the admin sends a return's money there
+        if (!staff.isAdmin() && refund != null && (refund.getRefundMode() == RefundMode.UPI || refund.getRefundMode() == RefundMode.BANK)) {
+            throw new BusinessException("Only the admin can send a refund to a UPI ID or bank account. Choose MediZon Money, "
+                    + "or ask the customer to request the return from their order.");
+        }
         if (reason == null) throw new BusinessException("Choose a reason for the " + kd.getNoun() + ".");
         if (!kd.allows(reason)) {
             throw new BusinessException("An exchange is for damaged, wrong, expired or faulty packs. For packs no longer needed, raise a return.");
@@ -430,9 +435,21 @@ public class ReturnService {
 
         r.setRaisedBy(staffName(staff));
         r.setStaffNote(why);
+        r.setAdminNote(note);
+        if (needsAdmin(staff, total)) {
+            // Store staff alone can't send this much back (or out again, for an exchange): the admin approves it first
+            r.setStatus(ReturnStatus.REQUESTED);
+            returns.save(r);
+            notifyCustomer(r, r.getKind().getLabel() + " requested", r.getKind().getLabel() + " " + r.getReturnNumber()
+                    + " for order " + o.getOrderNumber() + " has been requested for you and is being reviewed. We'll let you know once it's approved.");
+            staffAlerts.notify(Role.ADMIN, NotificationType.RETURN_UPDATE, r.getKind().getLabel() + " to approve: " + r.getReturnNumber(),
+                    staffName(staff) + " raised a " + r.getKind().getNoun() + " of ₹" + total + " (" + r.getPackCount()
+                            + " pack(s)) from order " + o.getOrderNumber() + ". Above ₹" + settings.get().getStaffApprovalAbove()
+                            + ", it needs your approval.", "/admin/returns/" + r.getId());
+            return r;
+        }
         r.setStatus(ReturnStatus.APPROVED);
         r.setDecidedAt(LocalDateTime.now());
-        r.setAdminNote(note);
         returns.save(r);
 
         if (kd == ReturnKind.EXCHANGE) {
@@ -474,7 +491,7 @@ public class ReturnService {
         String why = clean(reason);
         if (why == null) throw new BusinessException("Say why the return is cancelled; the customer sees this.");
         if (why.length() > 1000) throw new BusinessException("Keep the reason under 1000 characters.");
-        ReturnRequest r = get(id);
+        ReturnRequest r = locked(get(id));
         if (!r.getStatus().isCancellable()) {
             throw new BusinessException("A return that is " + r.getStatus().getLabel().toLowerCase()
                     + " can't be cancelled; only one whose packs haven't been collected can.");
@@ -486,8 +503,8 @@ public class ReturnService {
                 throw new BusinessException("Replacement order " + replacement.getOrderNumber() + " is already "
                         + replacement.getStatus().getLabel().toLowerCase() + ", so this exchange can't be cancelled. Mark the old packs picked up instead.");
             }
-            replacement.setCancelReason("Exchange " + r.getReturnNumber() + " was cancelled.");
-            orderService.updateStatus(replacement.getId(), OrderStatus.CANCELLED);
+            String exchangeOff = "Exchange " + r.getReturnNumber() + " was cancelled.";
+            orderService.updateStatus(replacement.getId(), OrderStatus.CANCELLED, locked -> locked.setCancelReason(exchangeOff));
         }
         r.setStatus(ReturnStatus.CANCELLED);
         r.setCancelledAt(LocalDateTime.now());
@@ -514,6 +531,28 @@ public class ReturnService {
 
     public ReturnRequest get(Long id) {
         return returns.findById(id).orElseThrow(() -> new NotFoundException("Return not found."));
+    }
+
+    /** Not in the constructor: unit tests build this service by hand, without JPA. */
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
+
+    /**
+     * The return read again under a row lock, then its order: a double click, two staff, or a manual refund at the same
+     * moment as {@link #refundDue()} would otherwise each pay it out. Lock order: return, order, customer, stock.
+     */
+    private ReturnRequest locked(ReturnRequest r) {
+        if (entityManager == null) return r;          // unit tests without JPA
+        entityManager.refresh(r, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        entityManager.refresh(r.getOrder(), jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        return r;
+    }
+
+    /** The order read again under its lock before a new return claims its packs (two requests at once). */
+    private Order lockedOrder(Order o) {
+        if (entityManager == null) return o;
+        entityManager.refresh(o, jakarta.persistence.LockModeType.PESSIMISTIC_WRITE);
+        return o;
     }
 
     /**
@@ -568,8 +607,21 @@ public class ReturnService {
 
     public BigDecimal totalRefunded() { return returns.totalRefunded(ReturnStatus.REFUNDED); }
 
+    /** Whether a return {@code staff} raise for {@code value} waits for the admin: store staff, above the setting. */
+    boolean needsAdmin(User staff, BigDecimal value) {
+        return !staff.isAdmin() && value.compareTo(BigDecimal.valueOf(settings.get().getStaffApprovalAbove())) > 0;
+    }
+
+    /** Whether {@code staff} may approve or reject {@code r}: one store staff raised waits for the admin. */
+    public static boolean canDecide(ReturnRequest r, User staff) {
+        return staff.isAdmin() || !r.isRaisedByStaff();
+    }
+
     @Transactional
-    public ReturnRequest decide(Long id, boolean approve, String note) {
+    public ReturnRequest decide(Long id, boolean approve, String note, User staff) {
+        if (!canDecide(get(id), staff)) {
+            throw new BusinessException("This was raised by store staff and needs the admin's approval.");
+        }
         ReturnRequest r = move(id, approve ? ReturnStatus.APPROVED : ReturnStatus.REJECTED);
         String n = note == null || note.isBlank() ? null : note.trim();
         if (!approve && n == null) throw new BusinessException("Say why the " + r.getKind().getNoun() + " is rejected; the customer sees this.");
@@ -601,6 +653,7 @@ public class ReturnService {
     @Transactional
     public ReturnRequest markPickedUp(Long id, boolean restock) {
         ReturnRequest r = move(id, ReturnStatus.PICKED_UP);
+        wallet.lockCustomer(r.getUser());       // before restocking: order, customer, stock
         r.setPickedUpAt(LocalDateTime.now());
         for (ReturnItem ri : r.getItems()) {
             planService.onItemsReturned(ri.getOrderItem(), ri.getQuantity());
@@ -647,7 +700,7 @@ public class ReturnService {
     /** Marks a picked-up return refunded: by staff, or by {@link #refundDue()} when its day comes. */
     @Transactional
     public ReturnRequest refund(Long id) {
-        return finishRefund(get(id), true);
+        return finishRefund(locked(get(id)), true);
     }
 
     /**
@@ -659,7 +712,7 @@ public class ReturnService {
         int paid = 0;
         for (ReturnRequest r : returns.findByStatusAndRefundDueOnLessThanEqual(ReturnStatus.PICKED_UP, LocalDate.now())) {
             try {
-                finishRefund(r, true);
+                finishRefund(locked(r), true);
                 paid++;
             } catch (BusinessException e) {
                 log.warn("Refund for return {} not paid yet: {}", r.getReturnNumber(), e.getMessage());
@@ -707,7 +760,7 @@ public class ReturnService {
     }
 
     private ReturnRequest move(Long id, ReturnStatus next) {
-        ReturnRequest r = get(id);
+        ReturnRequest r = locked(get(id));
         if (!r.getStatus().canMoveTo(next)) {
             throw new BusinessException("A return that is " + r.getStatus().getLabel().toLowerCase()
                     + " can't be marked " + next.getLabel().toLowerCase() + ".");

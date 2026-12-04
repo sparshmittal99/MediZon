@@ -105,11 +105,16 @@ public class PrescriptionCheckService {
 
     /** Cancels the order for its prescription, through the usual cancellation (refund, restock, emails). */
     private void reject(Order o, String reason) {
-        o.setRxReview(RxReview.REJECTED);
-        o.setCancelReason(reason.length() > 300 ? reason.substring(0, 299) + "…" : reason);
+        String why = reason.length() > 300 ? reason.substring(0, 299) + "…" : reason;
         if (o.isCancellable()) {
-            orderService.updateStatus(o.getId(), OrderStatus.CANCELLED);
+            // Changed once the order is locked (OrderService#updateStatus), so a cancellation at the same moment wins cleanly
+            orderService.updateStatus(o.getId(), OrderStatus.CANCELLED, locked -> {
+                locked.setRxReview(RxReview.REJECTED);
+                locked.setCancelReason(why);
+            });
         } else {
+            o.setRxReview(RxReview.REJECTED);
+            o.setCancelReason(why);
             // Already on its way (the admin confirmed it without the prescription): the admin decides what to do
             staffAlerts.notify(Role.ADMIN, NotificationType.ORDER_UPDATE, "Prescription rejected: " + o.getOrderNumber(),
                     "Order " + o.getOrderNumber() + " is " + o.getStatus().getLabel().toLowerCase() + " and can't be cancelled.",

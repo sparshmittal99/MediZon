@@ -43,7 +43,8 @@ public class UserService {
     /**
      * A new customer account, which can't sign in until the code sent to its email is entered
      * (EmailVerificationService; the welcome email goes out then). An account registered for this email earlier but
-     * never verified is taken over: whoever made it never proved the email was theirs.
+     * never verified is returned as it is: whoever made it never proved the email was theirs, so the details registered
+     * now wait in this browser's session and replace its own once the code is right.
      */
     @Transactional
     public User register(RegisterForm form) {
@@ -52,11 +53,10 @@ public class UserService {
         if (u != null && (u.isEmailVerified() || !u.isCustomer() || u.isDeleted())) {
             throw new BusinessException("An account with this email already exists.");
         }
-        if (u == null) {
-            u = new User();
-            u.setEmail(email);
-            u.setRole(Role.CUSTOMER);
-        }
+        if (u != null) return u;      // waiting for its code: nothing changes until the owner enters it
+        u = new User();
+        u.setEmail(email);
+        u.setRole(Role.CUSTOMER);
         u.setFullName(form.getFullName().trim());
         u.setPhone(form.getPhone());
         u.setPassword(passwordEncoder.encode(form.getPassword()));

@@ -52,8 +52,12 @@ public class PasswordResetService {
      * exists in the database. If found, generate a 6-digit verification code and email it.
      */
     @Transactional
-    public void initiateReset(String email) {
+    public void initiateReset(String email, String ip) {
         if (email == null || email.isBlank()) return;
+        if (!throttle.allowCodeEmail(ip)) {
+            log.warn("Password reset code not sent: too many code emails asked from {}", ip);
+            return;
+        }
         String cleanEmail = email.trim().toLowerCase();
 
         // Housekeeping: clean expired tokens
@@ -130,7 +134,7 @@ public class PasswordResetService {
 
         // Six digits can be guessed without a limit: after a few wrong codes for an email (or many from one address)
         // every code is refused for a while, the right one too
-        if (throttle.isCodeBlocked(CODE_KIND, cleanEmail, ip)) {
+        if (!throttle.tryCode(CODE_KIND, cleanEmail, ip)) {
             log.warn("Password reset code for {} refused: too many wrong codes", cleanEmail);
             throw new BusinessException(TOO_MANY_CODES);
         }
@@ -142,10 +146,7 @@ public class PasswordResetService {
                 .flatMap(user -> tokenRepository.findByUserAndToken(user, cleanCode))
                 .filter(t -> !t.isExpired())
                 .orElse(null);
-        if (token == null) {
-            throttle.codeFailed(CODE_KIND, cleanEmail, ip);
-            throw new BusinessException(WRONG_CODE);
-        }
+        if (token == null) throw new BusinessException(WRONG_CODE);   // the try is already counted
         throttle.codeSucceeded(CODE_KIND, cleanEmail);
 
         // Code verified! Generate a single-use verified session token for the password reset screen

@@ -67,9 +67,17 @@ class PrescriptionCheckTest {
 
         service.onRejected(new PrescriptionService.Rejected(upload.getId(), "Blurry photo"));
 
+        cancelledWithItsChanges(o);
         assertThat(o.getRxReview()).isEqualTo(RxReview.REJECTED);
         assertThat(o.getCancelReason()).isEqualTo(PrescriptionCheckService.UPLOAD_REJECTED + " Pharmacist's note: Blurry photo");
-        verify(orderService).updateStatus(o.getId(), OrderStatus.CANCELLED);
+    }
+
+    /** The cancellation's own changes are made once the order is locked (OrderService#updateStatus): made here. */
+    @SuppressWarnings("unchecked")
+    private void cancelledWithItsChanges(Order o) {
+        org.mockito.ArgumentCaptor<java.util.function.Consumer<Order>> changes = org.mockito.ArgumentCaptor.forClass(java.util.function.Consumer.class);
+        verify(orderService).updateStatus(eq(o.getId()), eq(OrderStatus.CANCELLED), changes.capture());
+        changes.getValue().accept(o);
     }
 
     @Test
@@ -198,9 +206,9 @@ class PrescriptionCheckTest {
 
         service.reject(t.getId(), pharmacist);
 
+        cancelledWithItsChanges(o);
         assertThat(o.getCancelReason()).isEqualTo(PrescriptionCheckService.CONSULT_REJECTED);
         assertThat(t.getConsultReview()).isEqualTo(RxReview.REJECTED);
-        verify(orderService).updateStatus(o.getId(), OrderStatus.CANCELLED);
     }
 
     // ------------------------------------------------------------------ helpers

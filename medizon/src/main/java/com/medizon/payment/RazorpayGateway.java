@@ -150,6 +150,13 @@ public class RazorpayGateway implements PaymentGateway {
 
     @Override
     public String refund(String orderId, String paymentId, long paise, String reason) {
+        // Sent once per reason ("Order MZ… cancelled", "Return R…"): if our side rolled back or restarted after an
+        // earlier try reached Razorpay, that refund is found and used instead of paying again
+        String earlier = earlierRefund(paymentId, reason);
+        if (earlier != null) {
+            log.info("Refund for {} ({}) was already made: {}", paymentId, reason, earlier);
+            return earlier;
+        }
         try {
             JsonNode body = http.post().uri("/payments/{id}/refund", paymentId).contentType(MediaType.APPLICATION_JSON)
                     .body(Map.of("amount", paise, "notes", Map.of("reason", reason))).retrieve().body(JsonNode.class);
@@ -161,6 +168,16 @@ public class RazorpayGateway implements PaymentGateway {
             log.warn("Razorpay refund of {} paise of {} failed: {}", paise, paymentId, e.getMessage());
             throw new BusinessException("The refund couldn't be sent to Razorpay right now. Try again in a few minutes.");
         }
+    }
+
+    /** A refund of this payment already made for {@code reason}, not failed; null when there's none. */
+    private String earlierRefund(String paymentId, String reason) {
+        for (JsonNode r : get("/payments/{id}/refunds", paymentId).path("items")) {
+            if (reason.equals(r.path("notes").path("reason").asText(null)) && !"failed".equals(r.path("status").asText())) {
+                return r.path("id").asText(null);
+            }
+        }
+        return null;
     }
 
     /**

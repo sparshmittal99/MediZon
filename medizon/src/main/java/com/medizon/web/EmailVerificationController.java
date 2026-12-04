@@ -43,7 +43,10 @@ public class EmailVerificationController {
     public String verify(@RequestParam String email, @RequestParam String code, HttpServletRequest request,
                          RedirectAttributes ra, Model model) {
         try {
-            verification.verify(email, code, request.getRemoteAddr());
+            jakarta.servlet.http.HttpSession session = request.getSession();
+            verification.verify(email, code, request.getRemoteAddr(),
+                    (EmailVerificationService.Signup) session.getAttribute(EmailVerificationService.SIGNUP));
+            session.removeAttribute(EmailVerificationService.SIGNUP);
         } catch (BusinessException e) {
             return page(model, email.trim(), e.getMessage());
         }
@@ -53,8 +56,8 @@ public class EmailVerificationController {
 
     /** The resend button's fallback when the API can't be reached. */
     @PostMapping("/verify-email/resend")
-    public String resend(@RequestParam String email, RedirectAttributes ra) {
-        resendQuietly(email);
+    public String resend(@RequestParam String email, HttpServletRequest request, RedirectAttributes ra) {
+        resendQuietly(email, request.getRemoteAddr());
         ra.addFlashAttribute("codeSent", true);
         ra.addAttribute("email", email == null ? "" : email.trim());
         return "redirect:/verify-email";
@@ -63,18 +66,19 @@ public class EmailVerificationController {
     /** The resend button (password-reset.js). The same answer whether or not the email has an account waiting. */
     @PostMapping("/api/auth/resend-verification")
     @ResponseBody
-    public ResponseEntity<Map<String, Object>> apiResend(@RequestBody(required = false) Map<String, String> body) {
+    public ResponseEntity<Map<String, Object>> apiResend(@RequestBody(required = false) Map<String, String> body,
+                                                         HttpServletRequest request) {
         String email = body == null ? null : body.get("email");
         if (email == null || email.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("success", false, "message", "Email address is required."));
         }
-        resendQuietly(email);
+        resendQuietly(email, request.getRemoteAddr());
         return ResponseEntity.ok(Map.of("success", true, "message", SENT));
     }
 
-    private void resendQuietly(String email) {
+    private void resendQuietly(String email, String ip) {
         try {
-            verification.resend(email);
+            verification.resend(email, ip);
         } catch (RuntimeException e) {
             log.error("Couldn't resend the email verification code", e);
         }

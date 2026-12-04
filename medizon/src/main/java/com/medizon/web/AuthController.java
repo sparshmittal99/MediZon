@@ -53,7 +53,8 @@ public class AuthController {
     }
 
     @PostMapping("/register")
-    public String register(@Valid @ModelAttribute("form") RegisterForm form, BindingResult result, RedirectAttributes ra) {
+    public String register(@Valid @ModelAttribute("form") RegisterForm form, BindingResult result, RedirectAttributes ra,
+                           jakarta.servlet.http.HttpServletRequest request) {
         if (result.hasErrors()) return "auth/register";
         User user;
         try {
@@ -62,8 +63,10 @@ public class AuthController {
             result.rejectValue("email", "exists", e.getMessage());
             return "auth/register";
         }
-        // The account works once the code sent to its email is entered (EmailVerificationController)
-        emailVerification.sendCode(user);
+        // The account works once the code sent to its email is entered on this browser (EmailVerificationController)
+        request.getSession().setAttribute(EmailVerificationService.SIGNUP, emailVerification.registered(
+                user.getEmail(), form.getFullName(), form.getPhone(), form.getPassword()));
+        emailVerification.sendCode(user, request.getRemoteAddr());
         ra.addFlashAttribute("codeSent", true);
         ra.addAttribute("email", user.getEmail());
         return "redirect:/verify-email";

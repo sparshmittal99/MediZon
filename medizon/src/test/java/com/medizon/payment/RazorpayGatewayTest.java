@@ -145,6 +145,43 @@ class RazorpayGatewayTest {
     }
 
     @Test
+    void aRefundAlreadyMadeForTheSameReasonIsntMadeAgain() throws Exception {
+        java.util.concurrent.atomic.AtomicInteger created = new java.util.concurrent.atomic.AtomicInteger();
+        com.sun.net.httpserver.HttpServer server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            String path = exchange.getRequestURI().getPath();
+            String body;
+            if (path.equals("/payments/pay_X/refunds")) {
+                // An earlier try reached Razorpay, then our side rolled back or restarted
+                body = "{\"items\":[{\"id\":\"rfnd_OLD\",\"amount\":40000,\"status\":\"processed\",\"notes\":{\"reason\":\"Return R1\"}},"
+                        + "{\"id\":\"rfnd_FAILED\",\"amount\":10000,\"status\":\"failed\",\"notes\":{\"reason\":\"Return R2\"}}]}";
+            } else if (path.equals("/payments/pay_X/refund")) {
+                created.incrementAndGet();
+                body = "{\"id\":\"rfnd_NEW\"}";
+            } else {
+                body = "{}";
+            }
+            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(200, bytes.length);
+            exchange.getResponseBody().write(bytes);
+            exchange.close();
+        });
+        server.start();
+        try {
+            RazorpayGateway razorpay = new RazorpayGateway("rzp_test_key", "test_secret", "",
+                    "http://127.0.0.1:" + server.getAddress().getPort());
+            assertThat(razorpay.refund("order_X", "pay_X", 40000, "Return R1")).isEqualTo("rfnd_OLD");
+            assertThat(created.get()).isZero();                                  // not paid out a second time
+            assertThat(razorpay.refund("order_X", "pay_X", 10000, "Return R2")).isEqualTo("rfnd_NEW");   // a failed one is tried again
+            assertThat(razorpay.refund("order_X", "pay_X", 5000, "Return R3")).isEqualTo("rfnd_NEW");    // a new reason is a new refund
+            assertThat(created.get()).isEqualTo(2);
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
     void aCaptureThatReallyFailedStillFails() throws Exception {
         com.sun.net.httpserver.HttpServer server = fakeRazorpay("authorized");
         try {

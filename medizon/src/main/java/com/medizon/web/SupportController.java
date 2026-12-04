@@ -36,6 +36,7 @@ import java.util.Map;
 public class SupportController {
 
     private final SupportService support;
+    private final com.medizon.service.UsageLimits limits;
     private final OrderService orderService;
     private final CurrentUser currentUser;
 
@@ -85,6 +86,7 @@ public class SupportController {
                          @RequestParam(required = false) List<MultipartFile> images, Model model, RedirectAttributes ra) {
         SupportTicket t;
         try {
+            limits.use(com.medizon.service.UsageLimits.Kind.SUPPORT_ATTACHMENT, currentUser.get().getId(), photos(images));
             t = support.create(currentUser.get(), topic, subject, description, orderId, images);
         } catch (BusinessException e) {
             model.addAttribute("error", e.getMessage());
@@ -113,6 +115,7 @@ public class SupportController {
     @PostMapping("/tickets/{id}/reply")
     public String reply(@PathVariable Long id, @RequestParam(required = false) String body,
                         @RequestParam(required = false) List<MultipartFile> images, RedirectAttributes ra) {
+        limits.use(com.medizon.service.UsageLimits.Kind.SUPPORT_ATTACHMENT, currentUser.get().getId(), photos(images));
         support.customerReply(id, currentUser.get(), body, images);
         return "redirect:/support/tickets/" + id + "#latest";
     }
@@ -141,5 +144,9 @@ public class SupportController {
                 .cacheControl(CacheControl.noStore())
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"ticket-photo-" + messageId + "-" + (index + 1) + "\"")
                 .body(support.file(a));
+    }
+
+    private static int photos(List<MultipartFile> images) {
+        return images == null ? 0 : (int) images.stream().filter(f -> f != null && !f.isEmpty()).count();
     }
 }

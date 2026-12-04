@@ -30,6 +30,21 @@ public final class MedicineSearch {
             "suspension", "injection", "inj", "cream", "gel", "ointment", "drop", "drops", "spray", "powder",
             "sachet", "strip", "strips", "pack", "packs", "bottle", "mg", "ml", "gm", "g", "mcg", "iu");
 
+    static final int MAX_QUERY = 80;
+    static final int MAX_WORDS = 8;
+
+    /**
+     * The query cut to what a shopper types: every word is compared with every medicine (by spelling and sound), so a
+     * pasted page of text would tie up the server. First {@link #MAX_QUERY} characters, each word once, at most
+     * {@link #MAX_WORDS}.
+     */
+    static String bounded(String query) {
+        if (query == null) return "";
+        String s = query.length() > MAX_QUERY ? query.substring(0, MAX_QUERY) : query;
+        return java.util.Arrays.stream(s.trim().split("\\s+")).distinct().limit(MAX_WORDS)
+                .collect(java.util.stream.Collectors.joining(" "));
+    }
+
     /** One medicine and how well it matched. */
     public record Hit<T>(T item, double score, boolean exact) {}
 
@@ -43,7 +58,7 @@ public final class MedicineSearch {
      * means the shopper's words appear as typed (no spelling fixed), so a page can offer "did you mean".
      */
     public static <T> List<Hit<T>> rank(Collection<T> items, String query, Function<T, Medicine> medicine) {
-        Query q = Query.of(query);
+        Query q = Query.of(bounded(query));
         if (q.isEmpty()) return List.of();
         List<Hit<T>> all = new ArrayList<>(), partial = new ArrayList<>();
         int bestPartial = 0;

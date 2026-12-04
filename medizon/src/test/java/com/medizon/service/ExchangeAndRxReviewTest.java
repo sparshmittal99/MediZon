@@ -99,7 +99,7 @@ class ExchangeAndRxReviewTest {
             Order rep = replacement(OrderStatus.CONFIRMED);
             when(orders.createReplacement(r)).thenReturn(rep);
 
-            service.decide(5L, true, null);
+            service.decide(5L, true, null, user(Role.ADMIN, 9));
 
             assertThat(r.getStatus()).isEqualTo(ReturnStatus.APPROVED);
             assertThat(r.getReplacementOrder()).isSameAs(rep);
@@ -117,7 +117,7 @@ class ExchangeAndRxReviewTest {
 
             assertThat(r.getStatus()).isEqualTo(ReturnStatus.EXCHANGED);
             assertThat(r.isOpen()).isFalse();
-            verifyNoInteractions(wallet);
+            verify(wallet, never()).credit(any(), any(), any(), any());    // an exchange pays nothing back
         }
 
         @Test
@@ -129,7 +129,7 @@ class ExchangeAndRxReviewTest {
             service.cancel(5L, user(Role.ADMIN, 9), "Customer changed their mind");
 
             assertThat(r.getStatus()).isEqualTo(ReturnStatus.CANCELLED);
-            verify(orders).updateStatus(2L, OrderStatus.CANCELLED);
+            verify(orders).updateStatus(eq(2L), eq(OrderStatus.CANCELLED), any());
         }
 
         @Test

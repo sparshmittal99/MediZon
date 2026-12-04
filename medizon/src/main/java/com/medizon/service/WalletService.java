@@ -37,6 +37,16 @@ public class WalletService {
         return move(user, amount, description, link);
     }
 
+    /**
+     * Locks the customer's row until the transaction ends: checkouts, cancellations and return payouts for one customer
+     * then run one at a time, so none decides on a wallet balance, promo count or prescription another is changing.
+     * Always taken after an order's lock and before stock rows (order, customer, stock), so they can't deadlock.
+     */
+    @Transactional
+    public void lockCustomer(User user) {
+        users.lockById(user.getId());
+    }
+
     /** Spends up to {@code wanted} and returns what was actually taken: never more than the balance. */
     @Transactional
     public BigDecimal spend(User user, BigDecimal wanted, String description, String link) {

@@ -24,9 +24,10 @@ class StaffReturnTest {
     private final OrderService orders = mock(OrderService.class);
     private final NotificationService notifications = mock(NotificationService.class);
     private final ReturnSettingsService settings = mock(ReturnSettingsService.class);
+    private final StaffAlerts staffAlerts = mock(StaffAlerts.class);
     { when(settings.get()).thenReturn(ReturnSettings.defaults()); }
     private final ReturnService service = new ReturnService(returns, orders, mock(MedicationPlanService.class),
-            mock(FileStorageService.class), notifications, mock(StaffAlerts.class), mock(AddressService.class),
+            mock(FileStorageService.class), notifications, staffAlerts, mock(AddressService.class),
             mock(DeliveryAreaService.class), Validation.buildDefaultValidatorFactory().getValidator(), mock(WalletService.class),
             settings, mock(com.medizon.payment.PaymentGateways.class));
 
@@ -91,6 +92,55 @@ class StaffReturnTest {
         assertThat(r.isRaisedByStaff()).isTrue();
         assertThat(r.getRaisedBy()).isEqualTo("Ravi Kumar, Staff");
         assertThat(r.getStaffNote()).contains("SP-1");
+    }
+
+    @Test
+    void storeStaffCantSendARefundToAUpiIdOrBankAccount() {
+        deliveredLongAgo(PaymentMethod.COD);
+        for (RefundMode mode : List.of(RefundMode.UPI, RefundMode.BANK)) {
+            ReturnPickupForm refund = new ReturnPickupForm();
+            refund.setRefundMode(mode);
+            refund.setUpiId("staff@okbank");        // anyone's, typed by staff
+            assertThatThrownBy(() -> service.raiseForCustomer(storeStaff, 1L, List.of(7L), List.of(1), ReturnReason.DAMAGED,
+                    null, "Customer called", LocalDate.now().plusDays(2), refund))
+                    .isInstanceOf(BusinessException.class).hasMessageContaining("Only the admin");
+        }
+        verify(returns, never()).save(any());
+    }
+
+    @Test
+    void aBigReturnStoreStaffRaiseWaitsForTheAdmin() {
+        ReturnSettings s = ReturnSettings.defaults();
+        s.setStaffApprovalAbove(300);                      // the ₹400 pack is above it
+        when(settings.get()).thenReturn(s);
+        deliveredLongAgo(PaymentMethod.COD);
+        ReturnPickupForm refund = new ReturnPickupForm();
+        refund.setRefundMode(RefundMode.WALLET);
+
+        ReturnRequest r = service.raiseForCustomer(storeStaff, 1L, List.of(7L), List.of(1), ReturnReason.DAMAGED,
+                null, "Customer called", LocalDate.now().plusDays(2), refund);
+
+        assertThat(r.getStatus()).isEqualTo(ReturnStatus.REQUESTED);          // not approved, nothing paid
+        assertThat(r.getDecidedAt()).isNull();
+        verify(staffAlerts).notify(eq(Role.ADMIN), eq(NotificationType.RETURN_UPDATE), contains("to approve"), anyString(), anyString());
+        // The store can't approve it themselves; the admin can
+        assertThat(ReturnService.canDecide(r, storeStaff)).isFalse();
+        assertThat(ReturnService.canDecide(r, user(Role.ADMIN, "Meera", "Admin"))).isTrue();
+    }
+
+    @Test
+    void theAdminsOwnReturnsAndSmallOnesAreApprovedAtOnce() {
+        deliveredLongAgo(PaymentMethod.COD);
+        ReturnPickupForm refund = new ReturnPickupForm();
+        refund.setRefundMode(RefundMode.WALLET);
+        // ₹400 is under the default ₹500
+        assertThat(service.raiseForCustomer(storeStaff, 1L, List.of(7L), List.of(1), ReturnReason.DAMAGED,
+                null, "Customer called", LocalDate.now().plusDays(2), refund).getStatus()).isEqualTo(ReturnStatus.APPROVED);
+        ReturnSettings s = ReturnSettings.defaults();
+        s.setStaffApprovalAbove(0);
+        when(settings.get()).thenReturn(s);
+        assertThat(service.needsAdmin(user(Role.ADMIN, "Meera", "Admin"), new BigDecimal("99999"))).isFalse();
+        assertThat(service.needsAdmin(storeStaff, new BigDecimal("1"))).isTrue();
     }
 
     @Test

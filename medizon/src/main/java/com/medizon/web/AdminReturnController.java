@@ -91,6 +91,7 @@ public class AdminReturnController {
         model.addAttribute("r", r);
         // A rejected or cancelled return can be followed by one staff raise themselves
         model.addAttribute("canRaise", r.getStatus().isClosedWithoutReturn() && returnService.staffBlocker(r.getOrder()).isEmpty());
+        model.addAttribute("canDecide", ReturnService.canDecide(r, currentUser.get()));
         model.addAttribute("active", "returns");
         return "admin/return-detail";
     }
@@ -147,7 +148,7 @@ public class AdminReturnController {
     public String decide(@PathVariable Long id, @RequestParam boolean approve,
                          @RequestParam(required = false) String note, RedirectAttributes ra) {
         checked(id);
-        ReturnRequest r = returnService.decide(id, approve, note);
+        ReturnRequest r = returnService.decide(id, approve, note, currentUser.get());
         ra.addFlashAttribute("success", "Return " + r.getReturnNumber() + (approve ? " approved." : " rejected."));
         return "redirect:/admin/returns/" + id;
     }

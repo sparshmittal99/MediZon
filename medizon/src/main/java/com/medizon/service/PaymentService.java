@@ -355,7 +355,7 @@ public class PaymentService {
                     ? new OrderSettingsService.PaymentCharge(fee, p.getPaymentFeeGstRate() == null ? BigDecimal.ZERO : p.getPaymentFeeGstRate())
                     : OrderSettingsService.PaymentCharge.NONE;
             placed = orderService.checkout(user, paidBy, p.getAddressId(), p.getCouponCode(), p.isUseWallet(), charge,
-                    gateway.id(), gatewayOrderId, pay.id());
+                    gateway.id(), gatewayOrderId, pay.id(), p.getAmount());
         } catch (BusinessException e) {
             // A payment whose orders exist is never refunded: they were placed by another path meanwhile
             List<Order> meanwhile = orders.findByGatewayOrderIdOrderByIdAsc(gatewayOrderId);

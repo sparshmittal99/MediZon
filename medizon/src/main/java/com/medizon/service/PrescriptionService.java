@@ -29,6 +29,11 @@ import java.util.stream.Collectors;
 @RequiredArgsConstructor
 public class PrescriptionService {
 
+    /** Not in the constructor: unit tests build this service by hand, without JPA. */
+    @jakarta.persistence.PersistenceContext
+    private jakarta.persistence.EntityManager entityManager;
+
+
     /** Most packs of one medicine a pharmacist can approve on one prescription. */
     public static final int MAX_PACKS = 99;
 
@@ -191,6 +196,25 @@ public class PrescriptionService {
     }
 
     /** Approved, in date and not used up. */
+    /**
+     * Re-reads the customer's approved prescriptions and the packs already ordered on them. Called with the customer's
+     * row locked (WalletService#lockCustomer): copies loaded earlier in the same request may be out of date, and two
+     * checkouts would otherwise both take the same packs.
+     */
+    public void reread(User user) {
+        if (entityManager == null) return;          // unit tests without JPA
+        prescriptions.findByUserAndStatusOrderByReviewedAtDesc(user, PrescriptionStatus.APPROVED).forEach(entityManager::refresh);
+    }
+
+    /** As above for the prescriptions an order used, before a cancellation gives its packs back. */
+    public void reread(Order o) {
+        if (entityManager == null) return;
+        Set<Prescription> used = new LinkedHashSet<>();
+        o.getItems().forEach(oi -> oi.getPrescriptionUses().forEach(u -> used.add(u.getPrescriptionItem().getPrescription())));
+        if (o.getPrescription() != null) used.add(o.getPrescription());
+        used.forEach(entityManager::refresh);
+    }
+
     public List<Prescription> validForUser(User user) {
         return prescriptions.findByUserAndStatusOrderByReviewedAtDesc(user, PrescriptionStatus.APPROVED)
                 .stream().filter(Prescription::isValid).toList();

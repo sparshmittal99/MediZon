@@ -160,6 +160,21 @@ public class OrderService {
     public List<Order> checkout(User user, PaymentMethod paymentMethod, Long addressId, String couponCode, boolean useWallet,
                                 OrderSettingsService.PaymentCharge charge,
                                 Gateway gateway, String gatewayOrderId, String gatewayPaymentId) {
+        return checkout(user, paymentMethod, addressId, couponCode, useWallet, charge, gateway, gatewayOrderId, gatewayPaymentId, null);
+    }
+
+    /**
+     * As above; {@code paidOnline}, for an order paid through a gateway, is what the gateway took: the orders must come
+     * to exactly that once MediZon Money has paid its part, or nothing is placed (and the payment is refunded).
+     */
+    @Transactional
+    public List<Order> checkout(User user, PaymentMethod paymentMethod, Long addressId, String couponCode, boolean useWallet,
+                                OrderSettingsService.PaymentCharge charge,
+                                Gateway gateway, String gatewayOrderId, String gatewayPaymentId, BigDecimal paidOnline) {
+        // One checkout at a time per customer, deciding on fresh figures: two at once could both spend the same
+        // MediZon Money, promo use or prescription packs
+        wallet.lockCustomer(user);
+        prescriptionService.reread(user);
         Ready ready = ready(user, addressId, couponCode);
         Address ship = ready.ship();
         CartSummary cart = ready.cart();
@@ -213,6 +228,16 @@ public class OrderService {
                                 : "orders " + placed.stream().map(Order::getOrderNumber).collect(Collectors.joining(", ")))
                                 + ". Balance left: ₹" + wallet.balance(user) + ".",
                         placed.size() == 1 ? first.getCustomerPath() : "/wallet");
+            }
+        }
+        if (gatewayPaymentId != null && paidOnline != null) {
+            // What's left after MediZon Money is what the gateway must have taken, to the paisa
+            BigDecimal due = placed.stream().filter(o -> o.getPaymentMethod() != PaymentMethod.WALLET)
+                    .map(o -> o.getTotal().subtract(o.getWalletUsed() == null ? BigDecimal.ZERO : o.getWalletUsed()))
+                    .reduce(BigDecimal.ZERO, BigDecimal::add);
+            if (due.compareTo(paidOnline) != 0) {
+                throw new BusinessException("Your MediZon Money balance changed while you were paying: ₹" + due
+                        + " was due online, not ₹" + paidOnline + ".");
             }
         }
         if (gatewayPaymentId != null) {
@@ -643,12 +668,27 @@ public class OrderService {
 
     @Transactional
     public Order updateStatus(Long orderId, OrderStatus next) {
+        return updateStatus(orderId, next, o -> { });
+    }
+
+    /**
+     * As above, with the caller's own changes ({@code changes}: a cancel reason, a rejected prescription) made to the
+     * order once it's locked. Callers must not change the order before calling: those changes would be thrown away.
+     */
+    @Transactional
+    public Order updateStatus(Long orderId, OrderStatus next, java.util.function.Consumer<Order> changes) {
         Order o = orders.findById(orderId).orElseThrow(() -> new NotFoundException("Order not found."));
-        // Read it again under a row lock: two cancellations at once (a double click, a script) would otherwise both see
-        // it open and both refund the wallet and restock. Callers' changes (a cancel reason) are written first, so the
-        // reload keeps them; the second request waits here, then finds it cancelled.
-        entityManager.flush();
+        // Read it again under a row lock, without writing anything first: two cancellations at once (a double click, a
+        // script, a pharmacist's rejection) would otherwise both see it open and both refund and restock. Writing a
+        // caller's stale copy first could even undo a cancellation that committed meanwhile. The second one waits
+        // here, then finds it cancelled.
         entityManager.refresh(o, LockModeType.PESSIMISTIC_WRITE);
+        if (next == OrderStatus.CANCELLED) {
+            // Its wallet refund and prescription packs belong to the customer: after them, as checkout does
+            wallet.lockCustomer(o.getUser());
+            prescriptionService.reread(o);
+        }
+        changes.accept(o);
         if (!o.getStatus().canMoveTo(next)) {
             throw new BusinessException("An order that is " + o.getStatus().getLabel().toLowerCase()
                     + " can't be marked " + next.getLabel().toLowerCase() + ".");

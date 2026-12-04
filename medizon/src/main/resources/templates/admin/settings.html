@@ -60,6 +60,14 @@
                 <div class="form-text mt-3">UPI-paid orders refunded to their original method use the UPI timing. On the day, the refund is paid
                     automatically; staff can pay one sooner from the return.</div>
             </section>
+            <section class="mz-panel mt-3">
+                <h2 class="h6">Returns raised by store staff</h2>
+                <label class="form-label small" for="staffApprovalAbove">The admin approves those worth more than</label>
+                <div class="input-group" style="max-width: 16rem"><span class="input-group-text">₹</span>
+                    <input class="form-control" th:field="*{staffApprovalAbove}" type="number" min="0" max="100000" required></div>
+                <div class="form-text mt-2">Below this, a return or exchange store staff raise for a customer is approved at once.
+                    Above it, it waits for you. Set ₹0 to approve every one yourself.</div>
+            </section>
         </div>
         <div class="col-12">
             <button class="btn btn-primary" type="submit"><i class="bi bi-check-lg me-1"></i>Save settings</button>

@@ -27,6 +27,8 @@ public class LoginThrottle {
 
     static final int MAX_PER_ACCOUNT = 5;
     static final int MAX_PER_IP = 30;
+    /** Code emails (registration, resend, password reset) one address may ask for per window. */
+    static final int MAX_EMAILS_PER_IP = 10;
     static final Duration WINDOW = Duration.ofMinutes(15);
 
     private final Clock clock;
@@ -50,6 +52,25 @@ public class LoginThrottle {
      */
     public boolean isCodeBlocked(String kind, String email, String ip) {
         return count(codeKey(kind, email)) >= MAX_PER_ACCOUNT || count(ipKey(ip)) >= MAX_PER_IP;
+    }
+
+    /**
+     * One try at a {@code kind} code: counted before it's checked, so a burst of guesses sent at once can't all slip
+     * past the limit before any is recorded. False when locked (nothing counted). The right code then calls
+     * {@link #codeSucceeded}.
+     */
+    public synchronized boolean tryCode(String kind, String email, String ip) {
+        if (isCodeBlocked(kind, email, ip)) return false;
+        record(codeKey(kind, email), ipKey(ip));
+        return true;
+    }
+
+    /** Whether this address may be sent another code email now (and counts it): stops the site mailing people in bulk. */
+    public synchronized boolean allowCodeEmail(String ip) {
+        String key = "m:" + ip;
+        if (count(key) >= MAX_EMAILS_PER_IP) return false;
+        record(key);
+        return true;
     }
 
     public void codeFailed(String kind, String email, String ip) {

@@ -300,7 +300,9 @@ public class SecurityConfig {
             if (exception instanceof EmailNotVerifiedException) {
                 // The password was right, the email isn't verified yet: a fresh code, then the page to enter it
                 String email = request.getParameter("email");
-                emailVerification.resend(email);
+                // The right password: this browser may finish the sign-up with the code (its details stay as they are)
+                request.getSession().setAttribute(EmailVerificationService.SIGNUP, EmailVerificationService.signedIn(email));
+                emailVerification.resend(email, request.getRemoteAddr());
                 response.sendRedirect(request.getContextPath() + "/verify-email?email="
                         + java.net.URLEncoder.encode(email == null ? "" : email.trim(), StandardCharsets.UTF_8));
                 return;

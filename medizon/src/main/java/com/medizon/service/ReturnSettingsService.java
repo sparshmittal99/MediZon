@@ -30,6 +30,9 @@ public class ReturnSettingsService {
         within("UPI refunds", form.getUpiRefundDays(), 0, 30);
         within("Bank refunds", form.getBankRefundDays(), 0, 30);
         within("Card refunds", form.getCardRefundDays(), 0, 30);
+        if (form.getStaffApprovalAbove() < 0 || form.getStaffApprovalAbove() > 100_000) {
+            throw new BusinessException("The amount above which the admin approves staff returns must be ₹0 to ₹100000.");
+        }
         ReturnSettings s = settings.findById(ReturnSettings.ID).orElseGet(ReturnSettings::defaults);
         s.setReturnWindowDays(form.getReturnWindowDays());
         s.setPickupMinDays(form.getPickupMinDays());
@@ -37,6 +40,7 @@ public class ReturnSettingsService {
         s.setUpiRefundDays(form.getUpiRefundDays());
         s.setBankRefundDays(form.getBankRefundDays());
         s.setCardRefundDays(form.getCardRefundDays());
+        s.setStaffApprovalAbove(form.getStaffApprovalAbove());
         s.setUpdatedAt(LocalDateTime.now());
         s.setUpdatedBy(by);
         return settings.save(s);

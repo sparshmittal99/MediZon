@@ -25,6 +25,7 @@ import java.util.Map;
 public class CheckoutApi {
 
     private final PaymentService paymentService;
+    private final com.medizon.service.UsageLimits limits;
     private final CurrentUser currentUser;
 
     /** What the customer chose on the payment page. */
@@ -38,6 +39,8 @@ public class CheckoutApi {
 
     @PostMapping("/pay")
     public PaymentService.Opened pay(@RequestBody Choice c, HttpSession session) {
+        // Each opens a Razorpay order and holds the cart's stock for ten minutes: repeated, it would keep stock from others
+        limits.use(com.medizon.service.UsageLimits.Kind.CHECKOUT_PAYMENT, currentUser.get().getId());
         return paymentService.open(currentUser.get(), c.addressId(), c.method(), c.useWallet(), coupon(session));
     }
 

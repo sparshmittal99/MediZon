@@ -37,6 +37,7 @@ import java.util.Optional;
 public class PrescriptionController {
 
     private final PrescriptionService prescriptionService;
+    private final com.medizon.service.UsageLimits limits;
     private final PrescriptionScanService scanService;
     private final PrescriptionCartFiller cartFiller;
     private final CurrentUser currentUser;
@@ -65,6 +66,7 @@ public class PrescriptionController {
             throw new BusinessException("Upload up to " + PrescriptionService.MAX_FILES + " prescriptions at a time.");
         }
         User user = currentUser.get();
+        limits.use(com.medizon.service.UsageLimits.Kind.PRESCRIPTION_UPLOAD, user.getId(), chosen.size());   // disk and Gemini
         boolean atCheckout = "checkout".equals(returnTo);
         List<Long> ids = chosen.stream().map(f -> prescriptionService.upload(user, f, atCheckout).getId()).toList();
         scanService.scanAll(ids);              // a no-op when the AI is off; never fails the upload
@@ -199,7 +201,9 @@ public class PrescriptionController {
 
     @PostMapping("/{id}/scan")
     public String rescan(@PathVariable Long id) {
-        scanService.scan(own(id).getId());
+        Long rx = own(id).getId();
+        limits.use(com.medizon.service.UsageLimits.Kind.PRESCRIPTION_SCAN, currentUser.get().getId());   // each read costs Gemini
+        scanService.scan(rx);
         return "redirect:/prescriptions/" + id;
     }
 

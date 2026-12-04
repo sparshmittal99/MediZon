@@ -82,7 +82,7 @@ class PaymentServiceRaceTest {
 
         service.check(user, "order_ABC");
 
-        verify(orderService, never()).checkout(any(), any(), any(), any(), anyBoolean(), any(), any(), any(), any());
+        verify(orderService, never()).checkout(any(), any(), any(), any(), anyBoolean(), any(), any(), any(), any(), any());
         verify(gateway, never()).refund(any(), any(), anyLong(), any());
         assertThat(payment.getStatus()).isEqualTo(CheckoutPayment.Status.PLACED);
     }
@@ -97,7 +97,7 @@ class PaymentServiceRaceTest {
 
         verify(gateway, never()).findPaid(any());
         verify(gateway, never()).refund(any(), any(), anyLong(), any());
-        verify(orderService, never()).checkout(any(), any(), any(), any(), anyBoolean(), any(), any(), any(), any());
+        verify(orderService, never()).checkout(any(), any(), any(), any(), anyBoolean(), any(), any(), any(), any(), any());
     }
 
     @Test
@@ -124,13 +124,13 @@ class PaymentServiceRaceTest {
         when(cart.getTotal()).thenReturn(new BigDecimal("120.00"));
         when(orderService.ready(any(), any(), any())).thenReturn(new OrderService.Ready(null, cart, null, null, null, List.of()));
         when(orderService.due(any(), any(), anyBoolean())).thenReturn(new OrderService.Due(BigDecimal.ZERO, new BigDecimal("120.00")));
-        when(orderService.checkout(any(), any(), any(), any(), anyBoolean(), any(), any(), any(), any())).thenReturn(List.of(order));
+        when(orderService.checkout(any(), any(), any(), any(), anyBoolean(), any(), any(), any(), any(), any())).thenReturn(List.of(order));
 
         service.check(user, "order_ABC");
 
         verify(orderService).checkout(eq(user), eq(PaymentMethod.CARD), eq(3L), any(), anyBoolean(),
                 eq(new OrderSettingsService.PaymentCharge(new BigDecimal("11.80"), new BigDecimal("18.00"))),
-                eq(Gateway.RAZORPAY), eq("order_ABC"), eq("pay_XYZ"));
+                eq(Gateway.RAZORPAY), eq("order_ABC"), eq("pay_XYZ"), any());   // and what the gateway took, checked against the orders
         verify(gateway, never()).refund(any(), any(), anyLong(), any());
     }
 }

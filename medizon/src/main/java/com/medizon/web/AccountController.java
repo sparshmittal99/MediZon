@@ -28,6 +28,7 @@ import org.springframework.web.servlet.mvc.support.RedirectAttributes;
 public class AccountController {
 
     private final UserService userService;
+    private final com.medizon.config.LoginThrottle throttle;
     private final AccountDeletionService accountDeletion;
     private final CurrentUser currentUser;
     private final MediZonRememberMeServices rememberMe;
@@ -47,7 +48,9 @@ public class AccountController {
     public String changePassword(@RequestParam String currentPassword, @RequestParam String newPassword,
                                  @RequestParam String confirmPassword, HttpServletRequest request,
                                  HttpServletResponse response, RedirectAttributes ra) {
+        currentPasswordTry(request);
         int others = userService.changePassword(currentUser.get(), currentPassword, newPassword, confirmPassword, request);
+        throttle.codeSucceeded(CURRENT_PASSWORD, currentUser.get().getEmail());
         rememberMe.reissue(request, response, SecurityContextHolder.getContext().getAuthentication());
         ra.addFlashAttribute("success", "Password changed." + (others > 0
                 ? " You were signed out on " + others + " other device" + (others == 1 ? "." : "s.") : ""));
@@ -60,10 +63,20 @@ public class AccountController {
      */
     @PostMapping("/delete")
     public String delete(@RequestParam String password, HttpServletRequest request, RedirectAttributes ra) throws ServletException {
+        currentPasswordTry(request);
         accountDeletion.deleteOwn(currentUser.get(), password);
         request.logout();
         ra.addFlashAttribute("success", "Your account is deleted. Thank you for using MediZon.");
         return "redirect:/";
+    }
+
+    /** Limits on the current password, per account (a stolen session can't guess it), shared with AccountApi. */
+    public static final String CURRENT_PASSWORD = "current-password";
+
+    private void currentPasswordTry(HttpServletRequest request) {
+        if (!throttle.tryCode(CURRENT_PASSWORD, currentUser.get().getEmail(), request.getRemoteAddr())) {
+            throw new com.medizon.service.BusinessException("Too many wrong tries. Wait 15 minutes and try again.");
+        }
     }
 
     /** Every browser and phone the account is signed in on, each with its own "Sign out". */

@@ -33,6 +33,14 @@ public class ReturnSettings {
     private int bankRefundDays = 7;
     private int cardRefundDays = 7;
 
+    /**
+     * A return or exchange store staff raise for a customer worth more than this (rupees) waits for the admin to
+     * approve it, instead of being approved at once: store staff can't move money or free packs on their own.
+     * 0: every one they raise waits.
+     */
+    @Column(columnDefinition = "integer not null default 500")
+    private int staffApprovalAbove = 500;
+
     private LocalDateTime updatedAt;
 
     @Column(length = 120)

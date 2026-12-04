@@ -41,10 +41,10 @@ public class ForgotPasswordController {
     }
 
     @PostMapping("/forgot-password")
-    public String processForgotPassword(@RequestParam String email, RedirectAttributes ra) {
+    public String processForgotPassword(@RequestParam String email, HttpServletRequest request, RedirectAttributes ra) {
         if (email != null && !email.isBlank()) {
             try {
-                passwordResetService.initiateReset(email);
+                passwordResetService.initiateReset(email, request.getRemoteAddr());
             } catch (Exception e) {
                 log.error("Error initiating password reset for {}", email, e);
             }
@@ -57,10 +57,10 @@ public class ForgotPasswordController {
 
     // Direct resend: issues a fresh code to the same email without navigating back
     @PostMapping("/resend-code")
-    public String resendCode(@RequestParam String email, RedirectAttributes ra) {
+    public String resendCode(@RequestParam String email, HttpServletRequest request, RedirectAttributes ra) {
         if (email != null && !email.isBlank()) {
             try {
-                passwordResetService.initiateReset(email);
+                passwordResetService.initiateReset(email, request.getRemoteAddr());
             } catch (Exception e) {
                 log.error("Error resending verification code to {}", email, e);
             }
@@ -74,13 +74,13 @@ public class ForgotPasswordController {
     @ResponseBody
     public ResponseEntity<Map<String, Object>> apiResendCode(
             @RequestBody(required = false) Map<String, String> body,
-            @RequestParam(required = false) String emailParam) {
+            @RequestParam(required = false) String emailParam, HttpServletRequest request) {
         String email = (body != null && body.containsKey("email")) ? body.get("email") : emailParam;
         if (email == null || email.isBlank()) {
             return ResponseEntity.badRequest().body(Map.of("success", false, "message", "Email address is required."));
         }
         try {
-            passwordResetService.initiateReset(email.trim());
+            passwordResetService.initiateReset(email.trim(), request.getRemoteAddr());
             return ResponseEntity.ok(Map.of("success", true, "message", "A new 6-digit verification code has been sent."));
         } catch (Exception e) {
             log.error("Error resending verification code via API to {}", email, e);

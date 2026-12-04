@@ -139,7 +139,11 @@
             </div>
 
             <!-- Requested: approve or reject -->
-            <form th:if="${r.status.name() == 'REQUESTED'}" th:action="@{/admin/returns/{id}/decision(id=${r.id})}" method="post" class="mz-panel">
+            <div th:if="${r.status.name() == 'REQUESTED' and !canDecide}" class="mz-panel small">
+                <h2 class="h6">Waiting for the admin</h2>
+                <p class="mb-0 text-muted">Raised by store staff above the amount in Return settings, so the admin approves it.</p>
+            </div>
+            <form th:if="${r.status.name() == 'REQUESTED' and canDecide}" th:action="@{/admin/returns/{id}/decision(id=${r.id})}" method="post" class="mz-panel">
                 <h2 class="h6">Review</h2>
                 <label class="form-label small" for="note">Note to the customer</label>
                 <textarea class="form-control mb-3" id="note" name="note" rows="3" maxlength="1000"
