@@ -37,6 +37,8 @@ public class PasswordResetService {
     private final NotificationService notificationService;
     private final LoginThrottle throttle;
 
+    private static final java.util.regex.Pattern VERIFIED_TOKEN = java.util.regex.Pattern.compile("[0-9a-f]{64}");
+    private static final String CODE_KIND = "reset";
     static final String WRONG_CODE = "Invalid or expired verification code. Please check your email or request a new code.";
     static final String TOO_MANY_CODES = "Too many wrong codes. Please wait 15 minutes and request a new code.";
 
@@ -128,7 +130,7 @@ public class PasswordResetService {
 
         // Six digits can be guessed without a limit: after a few wrong codes for an email (or many from one address)
         // every code is refused for a while, the right one too
-        if (throttle.isResetBlocked(cleanEmail, ip)) {
+        if (throttle.isCodeBlocked(CODE_KIND, cleanEmail, ip)) {
             log.warn("Password reset code for {} refused: too many wrong codes", cleanEmail);
             throw new BusinessException(TOO_MANY_CODES);
         }
@@ -141,10 +143,10 @@ public class PasswordResetService {
                 .filter(t -> !t.isExpired())
                 .orElse(null);
         if (token == null) {
-            throttle.resetFailed(cleanEmail, ip);
+            throttle.codeFailed(CODE_KIND, cleanEmail, ip);
             throw new BusinessException(WRONG_CODE);
         }
-        throttle.resetSucceeded(cleanEmail);
+        throttle.codeSucceeded(CODE_KIND, cleanEmail);
 
         // Code verified! Generate a single-use verified session token for the password reset screen
         String verifiedToken = UUID.randomUUID().toString().replace("-", "")
@@ -175,10 +177,19 @@ public class PasswordResetService {
      */
     @Transactional(readOnly = true)
     public Optional<User> validateToken(String tokenString) {
-        if (tokenString == null || tokenString.isBlank()) return Optional.empty();
+        if (!isVerifiedToken(tokenString)) return Optional.empty();
         return tokenRepository.findByToken(tokenString.trim())
                 .filter(t -> !t.isExpired())
                 .map(PasswordResetToken::getUser);
+    }
+
+    /**
+     * Emailed codes and verified tokens share one column, so only the long verified token (from {@link #verifyCode},
+     * 64 hex characters) may set a password. A 6-digit code sent straight here would skip verifyCode's limit on
+     * wrong codes and could be guessed.
+     */
+    static boolean isVerifiedToken(String token) {
+        return token != null && VERIFIED_TOKEN.matcher(token.trim()).matches();
     }
 
     /**
@@ -186,8 +197,8 @@ public class PasswordResetService {
      */
     @Transactional
     public void resetPassword(String tokenString, String newPassword, String confirmPassword) {
-        if (tokenString == null || tokenString.isBlank()) {
-            throw new BusinessException("Session expired. Please request a new verification code.");
+        if (!isVerifiedToken(tokenString)) {
+            throw new BusinessException("Your reset session is invalid or has expired. Please request a new code.");
         }
 
         PasswordResetToken token = tokenRepository.findByToken(tokenString.trim())
@@ -209,6 +220,7 @@ public class PasswordResetService {
         User user = token.getUser();
         user.setPassword(passwordEncoder.encode(newPassword));
         user.setPasswordSet(true);    // an account made with Google has a password of its own now
+        EmailVerificationService.markVerified(user);   // the reset code went to this email, so it's theirs
         userRepository.save(user);
 
         // Delete all reset tokens for this user

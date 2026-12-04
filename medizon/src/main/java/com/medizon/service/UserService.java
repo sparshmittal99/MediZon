@@ -40,21 +40,44 @@ public class UserService {
     @org.springframework.beans.factory.annotation.Value("${medizon.base-url:http://localhost:8080}")
     private String baseUrl;
 
+    /**
+     * A new customer account, which can't sign in until the code sent to its email is entered
+     * (EmailVerificationService; the welcome email goes out then). An account registered for this email earlier but
+     * never verified is taken over: whoever made it never proved the email was theirs.
+     */
     @Transactional
     public User register(RegisterForm form) {
         String email = form.getEmail().trim().toLowerCase();
-        if (users.existsByEmailIgnoreCase(email)) {
+        User u = users.findByEmailIgnoreCase(email).orElse(null);
+        if (u != null && (u.isEmailVerified() || !u.isCustomer() || u.isDeleted())) {
             throw new BusinessException("An account with this email already exists.");
         }
-        User u = new User();
+        if (u == null) {
+            u = new User();
+            u.setEmail(email);
+            u.setRole(Role.CUSTOMER);
+        }
         u.setFullName(form.getFullName().trim());
-        u.setEmail(email);
         u.setPhone(form.getPhone());
         u.setPassword(passwordEncoder.encode(form.getPassword()));
-        u.setRole(Role.CUSTOMER);
-        User saved = users.save(u);
-        sendWelcomeEmail(saved);
-        return saved;
+        u.setEmailVerified(false);
+        return users.save(u);
+    }
+
+    /**
+     * Google proved the email belongs to whoever signs in with it, but the account was registered with a password and
+     * never verified, so that password may be someone else's: it's dropped and every sign-in ended. The owner keeps
+     * using Google, or sets a password with "Forgot password".
+     */
+    @Transactional
+    public void claimForVerifiedOwner(User u) {
+        if (u.isEmailVerified()) return;
+        EmailVerificationService.markVerified(u);
+        u.setPassword(passwordEncoder.encode(java.util.UUID.randomUUID().toString()));
+        u.setPasswordSet(false);
+        u.setRememberEpoch(u.getRememberEpoch() + 1);
+        users.save(u);
+        signOutEverywhere(u);
     }
 
     /**
@@ -282,7 +305,7 @@ public class UserService {
         return principal instanceof UserDetails d ? d.getUsername() : String.valueOf(principal);
     }
 
-    private void sendWelcomeEmail(User user) {
+    public void sendWelcomeEmail(User user) {
         if (user == null || !user.isCustomer() || user.getEmail() == null || user.getEmail().isBlank()) return;
         String shopUrl = baseUrl.replaceAll("/+$", "") + "/medicines";
         java.util.Map<String, Object> variables = java.util.Map.of(

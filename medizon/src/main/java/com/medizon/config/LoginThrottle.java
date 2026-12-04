@@ -18,8 +18,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * {@link #WINDOW} old. Emails that have no account are counted the same way, so a lock says nothing about whether an
  * account exists. Kept in memory: a restart clears it, and each instance counts on its own.
  *
- * <p>Password-reset codes are counted the same way, per email apart from sign-in (a few wrong codes don't lock the
- * password) but sharing the per-address count, so one address can't guess both at full speed.
+ * <p>Emailed 6-digit codes (password reset, registration) are counted the same way, per email and kind of code apart
+ * from sign-in (a few wrong codes don't lock the password) but sharing the per-address count, so one address can't
+ * guess them all at full speed.
  */
 @Component
 public class LoginThrottle {
@@ -43,17 +44,20 @@ public class LoginThrottle {
         record(accountKey(email), ipKey(ip));
     }
 
-    /** Too many wrong reset codes for this email, or wrong tries from this address: even the right code is refused. */
-    public boolean isResetBlocked(String email, String ip) {
-        return count(resetKey(email)) >= MAX_PER_ACCOUNT || count(ipKey(ip)) >= MAX_PER_IP;
+    /**
+     * Too many wrong {@code kind} codes ("reset", "verify") for this email, or wrong tries from this address: even the
+     * right code is refused.
+     */
+    public boolean isCodeBlocked(String kind, String email, String ip) {
+        return count(codeKey(kind, email)) >= MAX_PER_ACCOUNT || count(ipKey(ip)) >= MAX_PER_IP;
     }
 
-    public void resetFailed(String email, String ip) {
-        record(resetKey(email), ipKey(ip));
+    public void codeFailed(String kind, String email, String ip) {
+        record(codeKey(kind, email), ipKey(ip));
     }
 
-    public void resetSucceeded(String email) {
-        failures.remove(resetKey(email));
+    public void codeSucceeded(String kind, String email) {
+        failures.remove(codeKey(kind, email));
     }
 
     private void record(String... keys) {
@@ -98,8 +102,8 @@ public class LoginThrottle {
         return "a:" + (email == null ? "" : email.trim().toLowerCase(Locale.ROOT));
     }
 
-    private static String resetKey(String email) {
-        return "r:" + (email == null ? "" : email.trim().toLowerCase(Locale.ROOT));
+    private static String codeKey(String kind, String email) {
+        return "c:" + kind + ":" + (email == null ? "" : email.trim().toLowerCase(Locale.ROOT));
     }
 
     private static String ipKey(String ip) {

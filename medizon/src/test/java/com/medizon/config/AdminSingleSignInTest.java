@@ -73,6 +73,31 @@ class AdminSingleSignInTest {
     }
 
     @Test
+    void adminWith2faWaitsForTheCodeBeforeEndingAnything() {
+        when(flow.needsCode(eq("admin@medizon.in"), any())).thenReturn(true);
+        when(signIns.inUseElsewhere(eq("admin@medizon.in"), any())).thenReturn(false);
+        provider.authenticate(signIn("admin@medizon.in", "secret"));
+        assertThat(request.getAttribute(SignInFlow.NEEDS_CODE)).isEqualTo(Boolean.TRUE);
+        assertThat(request.getAttribute(SignInFlow.ADMIN_CLAIM)).isEqualTo(Boolean.TRUE);
+        // The password alone signs nobody out: other sign-ins end only once the code is right
+        verify(signIns, never()).claimOnlySignIn(any(), any());
+    }
+
+    @Test
+    void adminWith2faInUseElsewhereGoesToTakeOver() {
+        when(flow.needsCode(eq("admin@medizon.in"), any())).thenReturn(true);
+        when(signIns.inUseElsewhere(eq("admin@medizon.in"), any())).thenReturn(true);
+        assertThrows(AdminInUseException.class, () -> provider.authenticate(signIn("admin@medizon.in", "secret")));
+        verify(signIns, never()).claimOnlySignIn(any(), any());
+    }
+
+    @Test
+    void anAccountWhoseEmailIsntVerifiedCantSignIn() {
+        when(flow.awaitsEmailCode("asha@example.com")).thenReturn(true);
+        assertThrows(EmailNotVerifiedException.class, () -> provider.authenticate(signIn("asha@example.com", "secret")));
+    }
+
+    @Test
     void aWrongPasswordIsJustAWrongPassword() {
         assertThrows(BadCredentialsException.class, () -> provider.authenticate(signIn("admin@medizon.in", "nope")));
         verifyNoInteractions(signIns);    // whether the admin is signed in somewhere isn't given away

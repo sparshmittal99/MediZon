@@ -51,9 +51,10 @@ class AdminTakeoverTest {
     }
 
     @Test
-    void adminNormalSignInNeverAsksForTheCode() {
+    void adminWith2faIsAlwaysAskedForTheCode() {
+        // The password alone must never be enough for the admin, even while no other device is in use
         account("admin@medizon.in", Role.ADMIN, true);
-        assertThat(flow.needsCode("admin@medizon.in", request)).isFalse();
+        assertThat(flow.needsCode("admin@medizon.in", request)).isTrue();
     }
 
     @Test

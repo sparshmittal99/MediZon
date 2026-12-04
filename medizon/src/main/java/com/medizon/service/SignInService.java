@@ -180,15 +180,23 @@ public class SignInService {
     public boolean claimOnlySignIn(String email, HttpServletRequest request) {
         Optional<User> found = users.findByEmailIgnoreCase(email);
         if (found.isEmpty()) return true;
-        User user = found.get();
+        if (inUseElsewhere(found.get(), request)) return false;
+        end(found.get(), DeviceService.keyOf(request));
+        return true;
+    }
+
+    /** Whether the admin account is in use on another device, without ending anything (an admin with 2FA). */
+    @Transactional(readOnly = true)
+    public boolean inUseElsewhere(String email, HttpServletRequest request) {
+        return users.findByEmailIgnoreCase(email).map(u -> inUseElsewhere(u, request)).orElse(false);
+    }
+
+    private boolean inUseElsewhere(User user, HttpServletRequest request) {
         String key = DeviceService.keyOf(request);
         LocalDateTime since = LocalDateTime.now().minus(sessionTimeout).minus(SEEN_EVERY);
-        boolean inUse = signIns.findByUser(user).stream()
+        return signIns.findByUser(user).stream()
                 .anyMatch(s -> !s.getDeviceKey().equals(key) && s.getSignedOutAt() == null
                         && s.getLastSeenAt() != null && s.getLastSeenAt().isAfter(since));
-        if (inUse) return false;
-        end(user, key);
-        return true;
     }
 
     /** A password sign-in on a device signed out from elsewhere earlier: it's signed in again. */

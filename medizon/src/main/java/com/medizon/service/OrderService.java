@@ -10,6 +10,8 @@ import com.medizon.repository.MedicineRepository;
 import com.medizon.repository.OrderRepository;
 import com.medizon.repository.PrescriptionRepository;
 import com.medizon.repository.StoreItemRepository;
+import jakarta.persistence.EntityManager;
+import jakarta.persistence.LockModeType;
 import lombok.RequiredArgsConstructor;
 import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.data.jpa.domain.Specification;
@@ -32,6 +34,8 @@ import java.util.stream.Collectors;
 @Service
 @RequiredArgsConstructor
 public class OrderService {
+
+    private final EntityManager entityManager;
 
     private final OrderRepository orders;
     private final MedicineRepository medicines;
@@ -135,7 +139,13 @@ public class OrderService {
         return checkout(user, paymentMethod, addressId, couponCode, useWallet, OrderSettingsService.PaymentCharge.NONE, null, null, null);
     }
 
-    /** As above, with {@code charge} for the way it's paid added to the biggest order. */
+    /**
+     * As above, with {@code charge} for the way it's paid added to the biggest order. Transactional itself: it's what
+     * pay on delivery and all-MediZon-Money checkout call, and the overload below is reached through {@code this}, so
+     * its own annotation doesn't apply. Without it each wallet spend and order saved on its own, and two checkouts at
+     * once could both pass the balance check.
+     */
+    @Transactional
     public List<Order> checkout(User user, PaymentMethod paymentMethod, Long addressId, String couponCode, boolean useWallet,
                                 OrderSettingsService.PaymentCharge charge) {
         return checkout(user, paymentMethod, addressId, couponCode, useWallet, charge, null, null, null);
@@ -634,6 +644,11 @@ public class OrderService {
     @Transactional
     public Order updateStatus(Long orderId, OrderStatus next) {
         Order o = orders.findById(orderId).orElseThrow(() -> new NotFoundException("Order not found."));
+        // Read it again under a row lock: two cancellations at once (a double click, a script) would otherwise both see
+        // it open and both refund the wallet and restock. Callers' changes (a cancel reason) are written first, so the
+        // reload keeps them; the second request waits here, then finds it cancelled.
+        entityManager.flush();
+        entityManager.refresh(o, LockModeType.PESSIMISTIC_WRITE);
         if (!o.getStatus().canMoveTo(next)) {
             throw new BusinessException("An order that is " + o.getStatus().getLabel().toLowerCase()
                     + " can't be marked " + next.getLabel().toLowerCase() + ".");

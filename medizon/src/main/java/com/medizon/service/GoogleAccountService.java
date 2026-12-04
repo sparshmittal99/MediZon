@@ -49,6 +49,8 @@ public class GoogleAccountService {
             if (u.getGoogleSubject() != null && !u.getGoogleSubject().equals(subject)) throw new Refused(Refusal.FAILED);
             u.setGoogleSubject(subject);
             users.save(u);
+            // Registered but never verified: Google just proved the email, and the password may not be theirs
+            if (!u.isEmailVerified()) userService.claimForVerifiedOwner(u);
             log.info("Account {} linked to its Google account", u.getId());
             return new Result(u, false);
         }

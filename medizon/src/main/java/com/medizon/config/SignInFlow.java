@@ -44,6 +44,8 @@ public class SignInFlow {
     public static final String PENDING = "mz.2fa.pending";
     /** Request: the password was right but a code is needed, so no remember-me cookie yet (MediZonRememberMeServices). */
     public static final String NEEDS_CODE = "mz.2fa.needsCode";
+    /** Set with NEEDS_CODE for the admin: once the code is right, the admin's other sign-ins are ended. */
+    public static final String ADMIN_CLAIM = "mz.2fa.adminClaim";
     /** Session: the "Keep me signed in" box was ticked when Sign in with Google was clicked. */
     public static final String GOOGLE_REMEMBER = "mz.google.remember";
 
@@ -88,13 +90,19 @@ public class SignInFlow {
         this.newDeviceAlerts = newDeviceAlerts;
     }
 
+    /** A customer account whose emailed code hasn't been entered yet (EmailVerificationService): it can't sign in. */
+    public boolean awaitsEmailCode(String email) {
+        return users.findByEmailIgnoreCase(email).map(u -> u.isCustomer() && !u.isEmailVerified()).orElse(false);
+    }
+
     /**
-     * Whether signing in to this account on this device takes a 2FA code now. Never for an admin: their code is only
-     * asked to take the account over from another device ({@link #afterAdminInUse}).
+     * Whether signing in to this account on this device takes a 2FA code now: 2FA is on and this device isn't trusted.
+     * The admin too: the password alone must never be enough, nor end the admin's sign-ins elsewhere (that happens
+     * only once the code is right, see {@link #ADMIN_CLAIM}).
      */
     public boolean needsCode(String email, HttpServletRequest request) {
         return users.findByEmailIgnoreCase(email)
-                .map(u -> u.isTwoFactorEnabled() && !u.isAdmin() && !trustedDevices.isTrusted(u, request))
+                .map(u -> u.isTwoFactorEnabled() && !trustedDevices.isTrusted(u, request))
                 .orElse(false);
     }
 
@@ -117,7 +125,7 @@ public class SignInFlow {
     public void afterPassword(HttpServletRequest request, HttpServletResponse response, Authentication auth) throws IOException {
         if (request.getAttribute(NEEDS_CODE) != null) {
             boolean remember = GlobalModelAdvice.isApp(request) || isTicked(request.getParameter("remember-me"));
-            awaitCode(request, response, auth.getName(), remember, false, false);
+            awaitCode(request, response, auth.getName(), remember, false, request.getAttribute(ADMIN_CLAIM) != null);
             return;
         }
         finish(request, auth.getName(), false, response);
@@ -170,9 +178,10 @@ public class SignInFlow {
             // Signs the admin account out on the other device (its session and any "Keep me signed in"), then in here
             users.findByEmailIgnoreCase(p.email()).ifPresent(u -> {
                 int ended = signIns.endOthers(u, request);
-                log.info("Admin account {} taken over with 2FA; {} other sign-in(s) ended", u.getId(), ended);
+                log.info("Admin account {} signed in with 2FA; {} other sign-in(s) ended", u.getId(), ended);
             });
-        } else if (trustDevice) {
+        }
+        if (trustDevice) {
             users.findByEmailIgnoreCase(p.email()).ifPresent(u -> trustedDevices.trust(u, request, response));
         }
         signIn(request, response, p.email(), p.remember(), p.newAccount());

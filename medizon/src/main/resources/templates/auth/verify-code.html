@@ -1,18 +1,22 @@
 <!DOCTYPE html>
 <html lang="en" xmlns:th="http://www.thymeleaf.org">
-<head th:replace="~{fragments/layout :: head('Verify Code')}"></head>
+<!-- Also the registration page's email check: "purpose" is "verify" then (EmailVerificationController) -->
+<head th:replace="~{fragments/layout :: head(${purpose == 'verify'} ? 'Verify Email' : 'Verify Code')}"></head>
 <body>
 <nav th:replace="~{fragments/layout :: navbar}"></nav>
 
 <main class="container">
     <div class="mz-auth mz-panel">
-        <h1 class="h3 mb-1">Verify code</h1>
+        <h1 class="h3 mb-1" th:text="${purpose == 'verify'} ? 'Verify your email' : 'Verify code'">Verify code</h1>
         <p class="text-muted mb-4">
-            We sent a 6-digit code to <span class="fw-semibold text-body" th:text="${email}">your email</span>. <a class="small" th:href="@{/forgot-password(email=${email})}">Change email</a>
+            We sent a 6-digit code to <span class="fw-semibold text-body" th:text="${email}">your email</span>.
+            <span th:if="${purpose == 'verify'}">Enter it to finish creating your account.</span>
+            <a class="small" th:href="${purpose == 'verify'} ? @{/register} : @{/forgot-password(email=${email})}">Change email</a>
         </p>
 
-        <form id="verifyCodeForm" th:action="@{/verify-code}" method="post" autocomplete="off"
-              th:data-resend-url="@{/api/auth/resend-code}" th:data-code-sent="${codeSent != null}">
+        <form id="verifyCodeForm" th:action="${purpose == 'verify'} ? @{/verify-email} : @{/verify-code}" method="post" autocomplete="off"
+              th:data-resend-url="${purpose == 'verify'} ? @{/api/auth/resend-verification} : @{/api/auth/resend-code}"
+              th:data-code-sent="${codeSent != null}">
             <input type="hidden" id="emailInput" name="email" th:value="${email}">
 
             <div class="mb-4">
@@ -33,11 +37,11 @@
                 </div>
             </div>
 
-            <button class="btn btn-primary w-100" type="submit">Verify code</button>
+            <button class="btn btn-primary w-100" type="submit" th:text="${purpose == 'verify'} ? 'Verify email' : 'Verify code'">Verify code</button>
         </form>
 
         <!-- Used if the resend API can't be reached -->
-        <form id="resendFallbackForm" th:action="@{/resend-code}" method="post" hidden>
+        <form id="resendFallbackForm" th:action="${purpose == 'verify'} ? @{/verify-email/resend} : @{/resend-code}" method="post" hidden>
             <input type="hidden" name="email" th:value="${email}">
         </form>
 

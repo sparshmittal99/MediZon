@@ -80,6 +80,20 @@ public class User {
     @Column(columnDefinition = "boolean not null default true")
     private boolean passwordSet = true;
 
+    /**
+     * The owner proved this email is theirs: a 6-digit code sent to it at registration (EmailVerificationService), a
+     * password reset, or Google. Until then the account can't sign in, so nobody can claim someone else's email.
+     * Accounts from before this existed count as verified (the column's default).
+     */
+    @Column(columnDefinition = "boolean not null default true")
+    private boolean emailVerified = true;
+
+    /** The registration code, hashed like a password; null once verified. */
+    @Column(length = 100)
+    private String emailCode;
+    private LocalDateTime emailCodeExpiresAt;
+    private LocalDateTime emailCodeSentAt;
+
     /** The authenticator app's secret, encrypted (TwoFactorService); null while 2FA is off. */
     @Column(length = 200)
     private String twoFactorSecret;

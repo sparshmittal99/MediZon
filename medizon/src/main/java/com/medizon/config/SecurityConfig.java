@@ -2,6 +2,7 @@ package com.medizon.config;
 
 import com.medizon.repository.UserRepository;
 import com.medizon.service.CartService;
+import com.medizon.service.EmailVerificationService;
 import com.medizon.service.GoogleAccountService;
 import com.medizon.service.SignInService;
 import com.medizon.service.UserService;
@@ -136,6 +137,7 @@ public class SecurityConfig {
                                            MediZonRememberMeServices rememberMeServices,
                                            UserRepository users, @Lazy SignInService signIns, @Lazy SignInFlow signInFlow,
                                            @Lazy GoogleAccountService googleAccounts,
+                                           @Lazy EmailVerificationService emailVerification,
                                            ObjectProvider<ClientRegistrationRepository> google) throws Exception {
         http
             // Refuses sign-in while an email or address is locked out for too many wrong passwords
@@ -155,7 +157,7 @@ public class SecurityConfig {
                 .requestMatchers("/api/app/link", "/api/app/unlink").hasRole("CUSTOMER")
                 // Razorpay's webhook: signed with the webhook secret, checked in RazorpayWebhookApi
                 .requestMatchers(HttpMethod.POST, com.medizon.api.RazorpayWebhookApi.PATH).permitAll()
-                .requestMatchers("/", "/medicines", "/medicines/**", "/help", "/settings", "/register", "/login", "/login/**", "/account/secure", "/forgot-password", "/verify-code", "/reset-password", "/resend-code", "/api/auth/**",
+                .requestMatchers("/", "/medicines", "/medicines/**", "/help", "/settings", "/register", "/verify-email", "/verify-email/resend", "/login", "/login/**", "/account/secure", "/forgot-password", "/verify-code", "/reset-password", "/resend-code", "/api/auth/**",
                         "/css/**", "/js/**", "/images/**", "/medicine-images/**", "/error").permitAll()
                 // Site icons, also under their content-hashed names (favicon-3f9a….svg) from the resource chain
                 .requestMatchers("/favicon*", "/apple-touch-icon*").permitAll()
@@ -208,7 +210,7 @@ public class SecurityConfig {
                 .usernameParameter("email")
                 // A 2FA code next when the account has it on and this device isn't trusted (SignInFlow)
                 .successHandler((request, response, authentication) -> signInFlow.afterPassword(request, response, authentication))
-                .failureHandler(failureHandler(loginThrottle, signInFlow))
+                .failureHandler(failureHandler(loginThrottle, signInFlow, emailVerification))
                 .permitAll())
             .logout(logout -> logout
                 .logoutSuccessUrl("/?signedOut")
@@ -292,8 +294,17 @@ public class SecurityConfig {
         };
     }
 
-    private AuthenticationFailureHandler failureHandler(LoginThrottle loginThrottle, SignInFlow signInFlow) {
+    private AuthenticationFailureHandler failureHandler(LoginThrottle loginThrottle, SignInFlow signInFlow,
+                                                        EmailVerificationService emailVerification) {
         return (request, response, exception) -> {
+            if (exception instanceof EmailNotVerifiedException) {
+                // The password was right, the email isn't verified yet: a fresh code, then the page to enter it
+                String email = request.getParameter("email");
+                emailVerification.resend(email);
+                response.sendRedirect(request.getContextPath() + "/verify-email?email="
+                        + java.net.URLEncoder.encode(email == null ? "" : email.trim(), StandardCharsets.UTF_8));
+                return;
+            }
             if (exception instanceof AdminInUseException) {
                 // The password was right: not a failed attempt for the lockout. With 2FA set up, the code takes the
                 // account over from the other device; without it, refused as before.
@@ -318,17 +329,25 @@ public class SecurityConfig {
         provider.setUserDetailsService(userDetailsService);
         provider.setPasswordEncoder(passwordEncoder);
         provider.setPostAuthenticationChecks(user -> {
+            if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs)) return;
+            HttpServletRequest request = attrs.getRequest();
+            // Registered but the emailed code was never entered: nobody signs in until the email is proven theirs
+            if (signInFlow.awaitsEmailCode(user.getUsername())) throw new EmailNotVerifiedException();
             boolean admin = user.getAuthorities().stream().anyMatch(a -> "ROLE_ADMIN".equals(a.getAuthority()));
-            if (admin && RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs
-                    && !signIns.claimOnlySignIn(user.getUsername(), attrs.getRequest())) {
-                throw new AdminInUseException();
-            }
             // Right password, but the account has 2FA on and this device isn't trusted: a code comes next, and no
             // "Keep me signed in" cookie until then (SignInFlow, MediZonRememberMeServices)
-            if (RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs
-                    && signInFlow.needsCode(user.getUsername(), attrs.getRequest())) {
-                attrs.getRequest().setAttribute(SignInFlow.NEEDS_CODE, Boolean.TRUE);
+            boolean needsCode = signInFlow.needsCode(user.getUsername(), request);
+            if (admin) {
+                if (needsCode) {
+                    // The password alone ends nothing: in use elsewhere, the code takes it over (as before);
+                    // otherwise the other sign-ins end once the code is right
+                    if (signIns.inUseElsewhere(user.getUsername(), request)) throw new AdminInUseException();
+                    request.setAttribute(SignInFlow.ADMIN_CLAIM, Boolean.TRUE);
+                } else if (!signIns.claimOnlySignIn(user.getUsername(), request)) {
+                    throw new AdminInUseException();
+                }
             }
+            if (needsCode) request.setAttribute(SignInFlow.NEEDS_CODE, Boolean.TRUE);
         });
         return provider;
     }
