@@ -61,4 +61,28 @@ class LoginThrottleTest {
         for (int i = 0; i < LoginThrottle.MAX_PER_ACCOUNT - 1; i++) t.failed("asha@example.com", "1.1.1.1");
         assertThat(t.isBlocked("asha@example.com", "2.2.2.2")).isFalse();
     }
+
+    @Test
+    void resetCodesLockAfterFiveWrongOnesWithoutLockingThePassword() {
+        TestClock clock = new TestClock();
+        LoginThrottle t = new LoginThrottle(clock);
+        for (int i = 0; i < LoginThrottle.MAX_PER_ACCOUNT - 1; i++) t.resetFailed("Asha@Example.com", "1.1.1." + i);
+        assertThat(t.isResetBlocked("asha@example.com", "9.9.9.9")).isFalse();
+
+        t.resetFailed("asha@example.com", "1.1.1.9");
+        assertThat(t.isResetBlocked("ASHA@example.com ", "9.9.9.9")).isTrue();   // from any address
+        assertThat(t.isBlocked("asha@example.com", "9.9.9.9")).isFalse();        // signing in with the password still works
+        assertThat(t.isResetBlocked("ravi@example.com", "9.9.9.9")).isFalse();
+
+        clock.now = clock.now.plus(LoginThrottle.WINDOW).plusSeconds(1);
+        assertThat(t.isResetBlocked("asha@example.com", "9.9.9.9")).isFalse();
+    }
+
+    @Test
+    void oneAddressGuessingResetCodesForManyEmailsIsBlocked() {
+        LoginThrottle t = new LoginThrottle(new TestClock());
+        for (int i = 0; i < LoginThrottle.MAX_PER_IP; i++) t.resetFailed("user" + i + "@example.com", "6.6.6.6");
+        assertThat(t.isResetBlocked("someone@example.com", "6.6.6.6")).isTrue();
+        assertThat(t.isResetBlocked("someone@example.com", "7.7.7.7")).isFalse();
+    }
 }

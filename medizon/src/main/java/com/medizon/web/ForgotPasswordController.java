@@ -4,6 +4,7 @@ import com.medizon.domain.PasswordResetToken;
 import com.medizon.domain.User;
 import com.medizon.service.BusinessException;
 import com.medizon.service.PasswordResetService;
+import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.security.authentication.AnonymousAuthenticationToken;
@@ -102,10 +103,11 @@ public class ForgotPasswordController {
     @PostMapping("/verify-code")
     public String processVerifyCode(@RequestParam String email,
                                     @RequestParam String code,
+                                    HttpServletRequest request,
                                     RedirectAttributes ra,
                                     Model model) {
         try {
-            String verifiedToken = passwordResetService.verifyCode(email, code);
+            String verifiedToken = passwordResetService.verifyCode(email, code, request.getRemoteAddr());
             // Verification succeeded! Redirect to step 3: Set new password
             ra.addAttribute("token", verifiedToken);
             return "redirect:/reset-password";

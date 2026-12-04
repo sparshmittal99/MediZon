@@ -1,5 +1,6 @@
 package com.medizon.service;
 
+import com.medizon.config.LoginThrottle;
 import com.medizon.domain.PasswordResetToken;
 import com.medizon.domain.User;
 import com.medizon.repository.PasswordResetTokenRepository;
@@ -34,6 +35,10 @@ public class PasswordResetService {
     private final UserService userService;
     private final EmailService emailService;
     private final NotificationService notificationService;
+    private final LoginThrottle throttle;
+
+    static final String WRONG_CODE = "Invalid or expired verification code. Please check your email or request a new code.";
+    static final String TOO_MANY_CODES = "Too many wrong codes. Please wait 15 minutes and request a new code.";
 
     private final SecureRandom secureRandom = new SecureRandom();
 
@@ -110,7 +115,7 @@ public class PasswordResetService {
      * and returns it so the customer can proceed to the new password screen.
      */
     @Transactional
-    public String verifyCode(String email, String code) {
+    public String verifyCode(String email, String code, String ip) {
         if (email == null || email.isBlank()) {
             throw new BusinessException("Please enter your email address.");
         }
@@ -121,20 +126,25 @@ public class PasswordResetService {
         String cleanEmail = email.trim().toLowerCase();
         String cleanCode = code.trim();
 
-        User user = userRepository.findByEmailIgnoreCase(cleanEmail)
-                .orElseThrow(() -> new BusinessException("Invalid or expired verification code. Please check your email."));
-
-        if (!user.isCustomer()) {
-            throw new BusinessException("Password reset is only available for customer accounts.");
+        // Six digits can be guessed without a limit: after a few wrong codes for an email (or many from one address)
+        // every code is refused for a while, the right one too
+        if (throttle.isResetBlocked(cleanEmail, ip)) {
+            log.warn("Password reset code for {} refused: too many wrong codes", cleanEmail);
+            throw new BusinessException(TOO_MANY_CODES);
         }
 
-        PasswordResetToken token = tokenRepository.findByUserAndToken(user, cleanCode)
-                .orElseThrow(() -> new BusinessException("Invalid verification code. Please check your email or request a new code."));
-
-        if (token.isExpired()) {
-            tokenRepository.delete(token);
-            throw new BusinessException("This verification code has expired. Please request a new code.");
+        // One answer for an unknown email, a staff account, a wrong or an expired code, so it says nothing about
+        // which accounts exist
+        PasswordResetToken token = userRepository.findByEmailIgnoreCase(cleanEmail)
+                .filter(User::isCustomer)
+                .flatMap(user -> tokenRepository.findByUserAndToken(user, cleanCode))
+                .filter(t -> !t.isExpired())
+                .orElse(null);
+        if (token == null) {
+            throttle.resetFailed(cleanEmail, ip);
+            throw new BusinessException(WRONG_CODE);
         }
+        throttle.resetSucceeded(cleanEmail);
 
         // Code verified! Generate a single-use verified session token for the password reset screen
         String verifiedToken = UUID.randomUUID().toString().replace("-", "")

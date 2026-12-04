@@ -17,6 +17,9 @@ import java.util.concurrent.ConcurrentHashMap;
  * {@value #MAX_PER_IP} from one address, sign-in is refused for that email or address until the oldest failure is
  * {@link #WINDOW} old. Emails that have no account are counted the same way, so a lock says nothing about whether an
  * account exists. Kept in memory: a restart clears it, and each instance counts on its own.
+ *
+ * <p>Password-reset codes are counted the same way, per email apart from sign-in (a few wrong codes don't lock the
+ * password) but sharing the per-address count, so one address can't guess both at full speed.
  */
 @Component
 public class LoginThrottle {
@@ -37,8 +40,25 @@ public class LoginThrottle {
     }
 
     public void failed(String email, String ip) {
+        record(accountKey(email), ipKey(ip));
+    }
+
+    /** Too many wrong reset codes for this email, or wrong tries from this address: even the right code is refused. */
+    public boolean isResetBlocked(String email, String ip) {
+        return count(resetKey(email)) >= MAX_PER_ACCOUNT || count(ipKey(ip)) >= MAX_PER_IP;
+    }
+
+    public void resetFailed(String email, String ip) {
+        record(resetKey(email), ipKey(ip));
+    }
+
+    public void resetSucceeded(String email) {
+        failures.remove(resetKey(email));
+    }
+
+    private void record(String... keys) {
         Instant now = clock.instant();
-        for (String key : new String[]{accountKey(email), ipKey(ip)}) {
+        for (String key : keys) {
             failures.compute(key, (k, times) -> {
                 Deque<Instant> t = times == null ? new ArrayDeque<>() : times;
                 prune(t, now);
@@ -76,6 +96,10 @@ public class LoginThrottle {
 
     private static String accountKey(String email) {
         return "a:" + (email == null ? "" : email.trim().toLowerCase(Locale.ROOT));
+    }
+
+    private static String resetKey(String email) {
+        return "r:" + (email == null ? "" : email.trim().toLowerCase(Locale.ROOT));
     }
 
     private static String ipKey(String ip) {

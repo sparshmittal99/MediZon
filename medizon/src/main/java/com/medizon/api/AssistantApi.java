@@ -7,6 +7,9 @@ import com.fasterxml.jackson.databind.node.ArrayNode;
 import com.fasterxml.jackson.databind.node.ObjectNode;
 import com.medizon.ai.AssistantService;
 import com.medizon.ai.ChatFallback;
+import com.medizon.ai.ChatThrottle;
+import com.medizon.domain.User;
+import org.springframework.http.HttpStatus;
 import com.medizon.dto.AssistantReply;
 import com.medizon.service.CurrentUser;
 import jakarta.servlet.http.HttpSession;
@@ -37,6 +40,7 @@ public class AssistantApi {
     private final AssistantService assistant;
     private final CurrentUser currentUser;
     private final ObjectMapper mapper;
+    private final ChatThrottle throttle;
 
     /** {@code label} is the text of a pressed button, shown as the user's message. */
     public record ChatRequest(String message, JsonNode payload, String label) {}
@@ -47,8 +51,13 @@ public class AssistantApi {
         boolean hasPayload = req.payload() != null && req.payload().isObject() && req.payload().size() > 0;
         if (msg.isEmpty() && !hasPayload) return ResponseEntity.badRequest().body(AssistantReply.text("Type a message first."));
         if (msg.length() > MAX_LENGTH) msg = msg.substring(0, MAX_LENGTH);
+        User user = currentUser.get();
+        if (!throttle.allow(user.getId())) {
+            return ResponseEntity.status(HttpStatus.TOO_MANY_REQUESTS)
+                    .body(AssistantReply.text("You're sending messages too quickly. Please wait a minute and try again."));
+        }
 
-        AssistantService.Result result = assistant.chat(currentUser.get(), msg, req.payload(), state(session), llmHistory(session),
+        AssistantService.Result result = assistant.chat(user, msg, req.payload(), state(session), llmHistory(session),
                 Boolean.TRUE.equals(session.getAttribute(LLM_LAST)));
         if (result.state() != null && result.state().isObject()) session.setAttribute(STATE, result.state().toString());
         else session.removeAttribute(STATE);
