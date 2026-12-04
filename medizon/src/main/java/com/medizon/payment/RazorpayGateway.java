@@ -114,7 +114,7 @@ public class RazorpayGateway implements PaymentGateway {
         if (!orderId.equals(p.path("order_id").asText(null))) throw new BusinessException("That payment doesn't match this order.");
         String status = p.path("status").asText();
         if ("authorized".equals(status)) {
-            capture(paymentId, p.path("amount").asLong());
+            capture(paymentId, p.path("amount").asLong());   // already captured by Razorpay meanwhile is fine too
         } else if (!"captured".equals(status)) {
             throw new BusinessException("Your payment hasn't gone through, so no order was placed. Please try again.");
         }
@@ -163,14 +163,30 @@ public class RazorpayGateway implements PaymentGateway {
         }
     }
 
-    /** Takes an authorized payment; accounts set to capture automatically never need it. */
+    /**
+     * Takes an authorized payment. Accounts set to capture automatically capture it themselves a moment after it's
+     * authorized, often between our status lookup and this call, so Razorpay then refuses with "already been captured".
+     * A refused capture is therefore checked once more: a payment that is captured by now is taken, and fine.
+     */
     private void capture(String paymentId, long paise) {
         try {
             http.post().uri("/payments/{id}/capture", paymentId).contentType(MediaType.APPLICATION_JSON)
                     .body(Map.of("amount", paise, "currency", "INR")).retrieve().toBodilessEntity();
         } catch (RestClientException e) {
+            if (isCaptured(paymentId)) {
+                log.info("Razorpay had already captured {} by itself", paymentId);
+                return;
+            }
             log.warn("Razorpay capture of {} failed: {}", paymentId, e.getMessage());
             throw new BusinessException("We couldn't confirm your payment. If money left your account, it's returned automatically.");
+        }
+    }
+
+    private boolean isCaptured(String paymentId) {
+        try {
+            return "captured".equals(get("/payments/{id}", paymentId).path("status").asText());
+        } catch (BusinessException e) {
+            return false;
         }
     }
 

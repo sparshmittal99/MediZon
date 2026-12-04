@@ -96,4 +96,64 @@ class RazorpayGatewayTest {
         PaymentGateways upiOnly = new PaymentGateways(java.util.List.of(new RazorpayGateway("", "", "", "http://localhost:1"), new MediZonUpiGateway()));
         assertThat(upiOnly.onlineMethods()).containsExactly(PaymentMethod.UPI);
     }
+
+    /**
+     * A fake Razorpay: the order's payment lists as authorized, the capture is refused with 400, and the payment then
+     * reads as {@code statusAfter}. That's what auto-capture accounts see when Razorpay captures in between.
+     */
+    private static com.sun.net.httpserver.HttpServer fakeRazorpay(String statusAfter) throws java.io.IOException {
+        String authorized = "{\"id\":\"pay_X\",\"order_id\":\"order_X\",\"amount\":49900,\"method\":\"upi\",\"status\":\"authorized\"}";
+        com.sun.net.httpserver.HttpServer server = com.sun.net.httpserver.HttpServer.create(new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+        server.createContext("/", exchange -> {
+            String path = exchange.getRequestURI().getPath();
+            int code = 200;
+            String body;
+            if (path.equals("/orders/order_X/payments")) {
+                body = "{\"items\":[" + authorized + "]}";
+            } else if (path.equals("/payments/pay_X/capture")) {
+                code = 400;
+                body = "{\"error\":{\"code\":\"BAD_REQUEST_ERROR\",\"description\":\"This payment has already been captured\"}}";
+            } else if (path.equals("/payments/pay_X")) {
+                body = authorized.replace("authorized", statusAfter);
+            } else {
+                code = 404;
+                body = "{}";
+            }
+            byte[] bytes = body.getBytes(StandardCharsets.UTF_8);
+            exchange.getResponseHeaders().add("Content-Type", "application/json");
+            exchange.sendResponseHeaders(code, bytes.length);
+            exchange.getResponseBody().write(bytes);
+            exchange.close();
+        });
+        server.start();
+        return server;
+    }
+
+    @Test
+    void aPaymentRazorpayCapturedByItselfMeanwhileIsPaid() throws Exception {
+        com.sun.net.httpserver.HttpServer server = fakeRazorpay("captured");
+        try {
+            RazorpayGateway razorpay = new RazorpayGateway("rzp_test_key", "test_secret", "",
+                    "http://127.0.0.1:" + server.getAddress().getPort());
+            // The webhook's path (yesterday's 503) and the browser's path
+            assertThat(razorpay.findPaid("order_X")).hasValueSatisfying(p -> assertThat(p.amountPaise()).isEqualTo(49900));
+            assertThat(razorpay.confirm("order_X", "pay_X", razorpaySignature("order_X", "pay_X", "test_secret")).amountPaise())
+                    .isEqualTo(49900);
+        } finally {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    void aCaptureThatReallyFailedStillFails() throws Exception {
+        com.sun.net.httpserver.HttpServer server = fakeRazorpay("authorized");
+        try {
+            RazorpayGateway razorpay = new RazorpayGateway("rzp_test_key", "test_secret", "",
+                    "http://127.0.0.1:" + server.getAddress().getPort());
+            org.assertj.core.api.Assertions.assertThatThrownBy(() -> razorpay.findPaid("order_X"))
+                    .isInstanceOf(com.medizon.service.BusinessException.class);
+        } finally {
+            server.stop(0);
+        }
+    }
 }
