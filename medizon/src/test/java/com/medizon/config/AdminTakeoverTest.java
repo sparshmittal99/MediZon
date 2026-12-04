@@ -18,8 +18,8 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 /**
- * The admin's 2FA code is only for taking the account over from another device: never asked at a normal sign-in,
- * and accepted only while the account is in use elsewhere.
+ * The admin's 2FA code: asked at every sign-in when 2FA is on. Only a sign-in while the account is in use elsewhere
+ * gets the "Signed in on another device" page; a clean one gets the usual code page.
  */
 class AdminTakeoverTest {
 
@@ -71,7 +71,22 @@ class AdminTakeoverTest {
         SignInFlow.Pending p = flow.pending(request);
         assertThat(p).isNotNull();
         assertThat(p.takeover()).isTrue();
+        assertThat(p.endOthers()).isTrue();
         verify(signIns, never()).endOthers(any(), any());     // nothing ended until the code is right
+    }
+
+    @Test
+    void aCleanAdminSignInGetsTheUsualCodePage() throws Exception {
+        account("admin@medizon.in", Role.ADMIN, true);
+        request.setAttribute(SignInFlow.NEEDS_CODE, Boolean.TRUE);
+        request.setAttribute(SignInFlow.ADMIN_CLAIM, Boolean.TRUE);
+        flow.afterPassword(request, response,
+                org.springframework.security.authentication.UsernamePasswordAuthenticationToken.authenticated("admin@medizon.in", null, java.util.List.of()));
+        assertThat(response.getRedirectedUrl()).isEqualTo("/login/verify");
+        SignInFlow.Pending p = flow.pending(request);
+        assertThat(p.takeover()).isFalse();                   // not "Signed in on another device"
+        assertThat(p.endOthers()).isTrue();                   // but still the only sign-in once the code is right
+        verify(signIns, never()).endOthers(any(), any());
     }
 
     @Test

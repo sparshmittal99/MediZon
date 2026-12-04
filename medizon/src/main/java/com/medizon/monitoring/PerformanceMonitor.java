@@ -106,7 +106,7 @@ public class PerformanceMonitor {
         Map<Key, List<Timer>> byEndpoint = new HashMap<>();
         for (Timer t : meters.find("http.server.requests").timers()) {
             String uri = t.getId().getTag("uri");
-            if (uri == null || uri.startsWith("/actuator") || uri.equals("/**") || uri.equals("UNKNOWN")) continue;
+            if (!counted(uri)) continue;
             byEndpoint.computeIfAbsent(new Key(t.getId().getTag("method"), uri), k -> new ArrayList<>()).add(t);
         }
         List<Endpoint> out = new ArrayList<>();
@@ -176,11 +176,20 @@ public class PerformanceMonitor {
         return out;
     }
 
+    /**
+     * Visitors' requests, as listed per endpoint: not /actuator, whose readiness check answers 503 on purpose while a
+     * new release starts (deploy.sh waits on it), which showed as a "failed request" after every deploy.
+     */
+    private static boolean counted(String uri) {
+        return uri != null && !uri.startsWith("/actuator") && !uri.equals("/**") && !uri.equals("UNKNOWN");
+    }
+
     /** All requests: count, server errors and average time since the app started. */
     public Map<String, Double> requestTotals() {
         long count = 0, errors = 0;
         double total = 0;
         for (Timer t : meters.find("http.server.requests").timers()) {
+            if (!counted(t.getId().getTag("uri"))) continue;
             count += t.count();
             total += t.totalTime(TimeUnit.MILLISECONDS);
             if ("SERVER_ERROR".equals(t.getId().getTag("outcome"))) errors += t.count();

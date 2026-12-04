@@ -54,11 +54,13 @@ public class SignInFlow {
 
     /**
      * Someone who got past the password or Google, waiting to enter a 2FA code. {@code takeover}: the admin account is
-     * signed in on another device, and the right code signs that device out and this one in.
+     * signed in on another device, and the code page says so ("Sign out the other device and continue").
+     * {@code endOthers}: the right code ends the account's other sign-ins (the admin, who signs in on one device at a
+     * time); also set for a clean admin sign-in, which shows the usual code page.
      */
-    public record Pending(String email, boolean remember, boolean newAccount, Instant at, int tries, boolean takeover)
-            implements Serializable {
-        Pending tried() { return new Pending(email, remember, newAccount, at, tries + 1, takeover); }
+    public record Pending(String email, boolean remember, boolean newAccount, Instant at, int tries, boolean takeover,
+                          boolean endOthers) implements Serializable {
+        Pending tried() { return new Pending(email, remember, newAccount, at, tries + 1, takeover, endOthers); }
         boolean expired() { return at.plus(PENDING_FOR).isBefore(Instant.now()); }
     }
 
@@ -118,14 +120,14 @@ public class SignInFlow {
             return;
         }
         boolean remember = GlobalModelAdvice.isApp(request) || isTicked(request.getParameter("remember-me"));
-        awaitCode(request, response, email, remember, false, true);
+        awaitCode(request, response, email, remember, false, true, true);
     }
 
     /** The sign-in form's password was right (SecurityConfig's success handler). */
     public void afterPassword(HttpServletRequest request, HttpServletResponse response, Authentication auth) throws IOException {
         if (request.getAttribute(NEEDS_CODE) != null) {
             boolean remember = GlobalModelAdvice.isApp(request) || isTicked(request.getParameter("remember-me"));
-            awaitCode(request, response, auth.getName(), remember, false, request.getAttribute(ADMIN_CLAIM) != null);
+            awaitCode(request, response, auth.getName(), remember, false, false, request.getAttribute(ADMIN_CLAIM) != null);
             return;
         }
         finish(request, auth.getName(), false, response);
@@ -136,7 +138,7 @@ public class SignInFlow {
     public void afterGoogle(HttpServletRequest request, HttpServletResponse response, User user, boolean remember,
                             boolean newAccount) throws IOException {
         if (needsCode(user.getEmail(), request)) {
-            awaitCode(request, response, user.getEmail(), remember, newAccount, false);
+            awaitCode(request, response, user.getEmail(), remember, newAccount, false, false);
             return;
         }
         signIn(request, response, user.getEmail(), remember, newAccount);
@@ -174,8 +176,8 @@ public class SignInFlow {
     public void codeAccepted(HttpServletRequest request, HttpServletResponse response, Pending p, boolean trustDevice)
             throws IOException {
         request.getSession().removeAttribute(PENDING);
-        if (p.takeover()) {
-            // Signs the admin account out on the other device (its session and any "Keep me signed in"), then in here
+        if (p.endOthers()) {
+            // Signs the admin account out on any other device (its session and any "Keep me signed in"), then in here
             users.findByEmailIgnoreCase(p.email()).ifPresent(u -> {
                 int ended = signIns.endOthers(u, request);
                 log.info("Admin account {} signed in with 2FA; {} other sign-in(s) ended", u.getId(), ended);
@@ -196,13 +198,13 @@ public class SignInFlow {
     // ------------------------------------------------------------------------------------------------
 
     private void awaitCode(HttpServletRequest request, HttpServletResponse response, String email, boolean remember,
-                           boolean newAccount, boolean takeover) throws IOException {
+                           boolean newAccount, boolean takeover, boolean endOthers) throws IOException {
         // Not signed in until the code is right: drop what the password or Google sign-in set up
         SecurityContextHolder.clearContext();
         contexts.saveContext(SecurityContextHolder.createEmptyContext(), request, response);
         HttpSession session = request.getSession();
         sessionRegistry.removeSessionInformation(session.getId());
-        session.setAttribute(PENDING, new Pending(email, remember, newAccount, Instant.now(), 0, takeover));
+        session.setAttribute(PENDING, new Pending(email, remember, newAccount, Instant.now(), 0, takeover, endOthers));
         response.sendRedirect(request.getContextPath() + "/login/verify");
     }
 

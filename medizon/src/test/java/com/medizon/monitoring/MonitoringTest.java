@@ -37,6 +37,22 @@ class MonitoringTest {
     }
 
     @Test
+    void theDeploysReadinessCheckIsntAFailedRequest() {
+        SimpleMeterRegistry meters = new SimpleMeterRegistry();
+        // While a release starts, deploy.sh's readiness check gets 503 on purpose
+        meters.timer("http.server.requests", "method", "GET", "uri", "/actuator/health/{*path}", "status", "503",
+                "outcome", "SERVER_ERROR").record(java.time.Duration.ofMillis(5));
+        meters.timer("http.server.requests", "method", "GET", "uri", "/medicines", "status", "200",
+                "outcome", "SUCCESS").record(java.time.Duration.ofMillis(20));
+        meters.timer("http.server.requests", "method", "POST", "uri", "/checkout", "status", "500",
+                "outcome", "SERVER_ERROR").record(java.time.Duration.ofMillis(30));
+
+        Map<String, Double> totals = new PerformanceMonitor(meters, 1000).requestTotals();
+        assertThat(totals.get("count")).isEqualTo(2.0);      // the visitors' requests only, as in the endpoint table
+        assertThat(totals.get("errors")).isEqualTo(1.0);     // the real failure still counts
+    }
+
+    @Test
     void pageTimingsAreKeptPerPage() {
         PerformanceMonitor p = new PerformanceMonitor(new SimpleMeterRegistry(), 1000);
         p.recordPage("/medicines/1", 100, 400, 900);
