@@ -1,6 +1,6 @@
 package com.medizon.web;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import com.medizon.ai.AssistantClient;
 import com.medizon.domain.AppError;
 import com.medizon.domain.ErrorSeverity;
@@ -11,10 +11,10 @@ import com.medizon.monitoring.PerformanceMonitor;
 import com.medizon.repository.AppErrorRepository;
 import com.medizon.service.BusinessException;
 import lombok.RequiredArgsConstructor;
-import org.springframework.boot.actuate.health.CompositeHealth;
-import org.springframework.boot.actuate.health.Health;
-import org.springframework.boot.actuate.health.HealthComponent;
-import org.springframework.boot.actuate.health.HealthEndpoint;
+import org.springframework.boot.health.actuate.endpoint.CompositeHealthDescriptor;
+import org.springframework.boot.health.actuate.endpoint.HealthDescriptor;
+import org.springframework.boot.health.actuate.endpoint.IndicatedHealthDescriptor;
+import org.springframework.boot.health.actuate.endpoint.HealthEndpoint;
 import org.springframework.stereotype.Controller;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.ui.Model;
@@ -81,7 +81,7 @@ public class AdminMonitoringController {
         errorMonitor.flush();       // show what just happened, not what was stored a few seconds ago
         boolean resolved = "resolved".equals(errorsView);
 
-        HealthComponent h = health.health();
+        HealthDescriptor h = health.health();
         List<Check> checks = checks(h);
 
         model.addAttribute("active", "monitoring");
@@ -114,11 +114,11 @@ public class AdminMonitoringController {
         return "admin/monitoring";
     }
 
-    private static List<Check> checks(HealthComponent h) {
+    private static List<Check> checks(HealthDescriptor h) {
         List<Check> checks = new ArrayList<>();
-        if (h instanceof CompositeHealth c) {
+        if (h instanceof CompositeHealthDescriptor c) {
             c.getComponents().forEach((name, part) -> checks.add(new Check(name, part.getStatus().getCode(),
-                    part instanceof Health ph ? ph.getDetails() : Map.of())));
+                    part instanceof IndicatedHealthDescriptor ph ? ph.getDetails() : Map.of())));
         }
         return checks;
     }

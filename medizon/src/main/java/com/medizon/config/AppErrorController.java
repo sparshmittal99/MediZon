@@ -1,22 +1,22 @@
 package com.medizon.config;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.medizon.api.ApiErrors;
 import com.medizon.monitoring.RequestMonitorFilter;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
 import org.springframework.beans.factory.ObjectProvider;
-import org.springframework.boot.autoconfigure.web.ServerProperties;
-import org.springframework.boot.autoconfigure.web.servlet.error.BasicErrorController;
-import org.springframework.boot.autoconfigure.web.servlet.error.ErrorViewResolver;
-import org.springframework.boot.web.servlet.error.ErrorAttributes;
+import org.springframework.boot.autoconfigure.web.WebProperties;
+import org.springframework.boot.webmvc.autoconfigure.error.BasicErrorController;
+import org.springframework.boot.webmvc.autoconfigure.error.ErrorViewResolver;
+import org.springframework.boot.webmvc.error.ErrorAttributes;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.stereotype.Controller;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.servlet.ModelAndView;
-import org.springframework.web.servlet.view.json.MappingJackson2JsonView;
+import org.springframework.web.servlet.view.json.JacksonJsonView;
 
 import java.util.Map;
 
@@ -25,14 +25,14 @@ import java.util.Map;
  * signed in, no access, a bad CSRF token, an unknown path or a crash. Pages keep the HTML error page.
  */
 @Controller
-@RequestMapping("${server.error.path:${error.path:/error}}")
+@RequestMapping("${spring.web.error.path:${error.path:/error}}")
 public class AppErrorController extends BasicErrorController {
 
-    private final ObjectMapper json;
+    private final JsonMapper json;
 
-    public AppErrorController(ErrorAttributes errorAttributes, ServerProperties server, ObjectProvider<ErrorViewResolver> resolvers,
-                              ObjectMapper json) {
-        super(errorAttributes, server.getError(), resolvers.orderedStream().toList());
+    public AppErrorController(ErrorAttributes errorAttributes, WebProperties web, ObjectProvider<ErrorViewResolver> resolvers,
+                              JsonMapper json) {
+        super(errorAttributes, web.getError(), resolvers.orderedStream().toList());
         this.json = json;
     }
 
@@ -42,7 +42,7 @@ public class AppErrorController extends BasicErrorController {
         HttpStatus status = getStatus(request);
         response.setStatus(status.value());
         // Spring's own mapper, so dates and field order match the other API responses
-        MappingJackson2JsonView view = new MappingJackson2JsonView(json);
+        JacksonJsonView view = new JacksonJsonView(json);
         view.setExtractValueFromSingleKeyModel(true);
         return new ModelAndView(view, Map.of("body", apiBody(request, status)));
     }

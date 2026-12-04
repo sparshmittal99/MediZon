@@ -1,6 +1,6 @@
 package com.medizon.service;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.medizon.ai.PrescriptionReader;
 import com.medizon.domain.Medicine;
 import com.medizon.domain.Prescription;

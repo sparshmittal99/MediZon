@@ -3,7 +3,7 @@
 Online medicine ordering with dose reminders, supply tracking, manual or automatic refills,
 AI-read prescriptions that a pharmacist approves and that fill the cart by themselves, and a built-in chat assistant.
 
-**Stack:** Java 17, Spring Boot 3.3, Spring Security, Spring Data JPA, PostgreSQL, Thymeleaf + Bootstrap 5,
+**Stack:** Java 25, Spring Boot 4.2, Spring Security, Spring Data JPA, PostgreSQL, Thymeleaf + Bootstrap 5,
 Apache POI (Excel export). Tests use JUnit 5 and Mockito.
 The assistant is a separate Python service (FastAPI + scikit-learn) in [`../medizon-assistant`](../medizon-assistant); it needs no external AI service or API key.
 Google Gemini (optional, `GEMINI_API_KEY`) reads uploaded prescriptions. Groq (optional, `GROQ_API_KEY`) answers chat

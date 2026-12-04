@@ -1,6 +1,6 @@
 package com.medizon.ai;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import com.medizon.domain.*;
 import com.medizon.dto.CartSummary;
 import com.medizon.dto.PlanForm;

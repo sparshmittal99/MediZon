@@ -1,10 +1,10 @@
 package com.medizon.api;
 
-import com.fasterxml.jackson.core.JsonProcessingException;
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ArrayNode;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.core.JacksonException;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ArrayNode;
+import tools.jackson.databind.node.ObjectNode;
 import com.medizon.ai.AssistantService;
 import com.medizon.ai.ChatFallback;
 import com.medizon.ai.ChatThrottle;
@@ -85,7 +85,7 @@ public class AssistantApi {
         for (String json : transcript(session)) {
             try {
                 messages.add(mapper.readTree(json));
-            } catch (JsonProcessingException ignored) { }
+            } catch (JacksonException ignored) { }
         }
         return Map.of("messages", messages);
     }
@@ -103,7 +103,7 @@ public class AssistantApi {
         if (!(s instanceof String json)) return null;
         try {
             return mapper.readTree(json);
-        } catch (JsonProcessingException e) {
+        } catch (JacksonException e) {
             return null;
         }
     }
@@ -123,7 +123,7 @@ public class AssistantApi {
                 }
                 if (!shown.isEmpty()) text.append("\n[Showed: ").append(String.join("; ", shown)).append("]");
                 turns.add(new ChatFallback.Turn("user".equals(m.path("from").asText()), text.toString()));
-            } catch (JsonProcessingException ignored) { }
+            } catch (JacksonException ignored) { }
         }
         return turns;
     }

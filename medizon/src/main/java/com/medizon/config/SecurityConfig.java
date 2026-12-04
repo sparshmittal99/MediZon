@@ -53,7 +53,7 @@ import org.springframework.security.web.session.HttpSessionEventPublisher;
 import org.springframework.security.web.savedrequest.HttpSessionRequestCache;
 import org.springframework.security.web.savedrequest.RequestCache;
 import org.springframework.security.web.util.matcher.AndRequestMatcher;
-import org.springframework.security.web.util.matcher.AntPathRequestMatcher;
+import org.springframework.security.web.servlet.util.matcher.PathPatternRequestMatcher;
 import org.springframework.security.web.util.matcher.NegatedRequestMatcher;
 import org.springframework.security.web.util.matcher.RequestMatcher;
 import org.springframework.web.filter.OncePerRequestFilter;
@@ -111,7 +111,7 @@ public class SecurityConfig {
         return false;
     }
 
-    private static final RequestMatcher API = new AntPathRequestMatcher("/api/**");
+    private static final RequestMatcher API = PathPatternRequestMatcher.pathPattern("/api/**");
 
     /**
      * An async dispatch only carries on a request that was already let through: the live-update stream
@@ -325,8 +325,7 @@ public class SecurityConfig {
     public DaoAuthenticationProvider authenticationProvider(AppUserDetailsService userDetailsService,
                                                             PasswordEncoder passwordEncoder, @Lazy SignInService signIns,
                                                             @Lazy SignInFlow signInFlow) {
-        DaoAuthenticationProvider provider = new DaoAuthenticationProvider();
-        provider.setUserDetailsService(userDetailsService);
+        DaoAuthenticationProvider provider = new DaoAuthenticationProvider(userDetailsService);
         provider.setPasswordEncoder(passwordEncoder);
         provider.setPostAuthenticationChecks(user -> {
             if (!(RequestContextHolder.getRequestAttributes() instanceof ServletRequestAttributes attrs)) return;
@@ -360,7 +359,7 @@ public class SecurityConfig {
     private static RequestCache pageVisitsOnly() {
         HttpSessionRequestCache cache = new HttpSessionRequestCache();
         cache.setRequestMatcher(new AndRequestMatcher(
-                new AntPathRequestMatcher("/**", "GET"),
+                PathPatternRequestMatcher.pathPattern(HttpMethod.GET, "/**"),
                 new NegatedRequestMatcher(API),
                 request -> {
                     String accept = request.getHeader("Accept");
@@ -371,7 +370,7 @@ public class SecurityConfig {
 
     /** Runs before the password is checked, so a locked-out email can't be guessed at, even with the right password. */
     private static OncePerRequestFilter loginThrottleFilter(LoginThrottle loginThrottle) {
-        RequestMatcher signIn = new AntPathRequestMatcher("/login", "POST");
+        RequestMatcher signIn = PathPatternRequestMatcher.pathPattern(HttpMethod.POST, "/login");
         return new OncePerRequestFilter() {
             @Override
             protected void doFilterInternal(HttpServletRequest request, HttpServletResponse response, FilterChain chain)

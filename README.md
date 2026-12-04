@@ -161,7 +161,7 @@ It's available on every page after sign-in.
 ## Run it locally
 
 ### 1. Prerequisites
-- **JDK 17 or newer.** Check with `java -version`.
+- **JDK 25 or newer.** Check with `java -version`.
 - **Maven 3.9+.** Check with `mvn -v`. You can also run the project from IntelliJ or VS Code instead.
 - **Python 3.10+.** Check with `python --version`.
 - **PostgreSQL 16:** either Docker Desktop, or a local PostgreSQL install.

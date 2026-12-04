@@ -1,7 +1,7 @@
 package com.medizon.api;
 
-import com.fasterxml.jackson.databind.JsonNode;
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.JsonNode;
+import tools.jackson.databind.ObjectMapper;
 import com.medizon.monitoring.ErrorMonitor;
 import com.medizon.monitoring.PerformanceMonitor;
 import jakarta.servlet.http.HttpServletRequest;

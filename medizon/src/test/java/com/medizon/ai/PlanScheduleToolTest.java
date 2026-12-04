@@ -1,6 +1,6 @@
 package com.medizon.ai;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
+import tools.jackson.databind.ObjectMapper;
 import com.medizon.domain.MedicationPlan;
 import com.medizon.domain.ScheduleType;
 import com.medizon.service.BusinessException;

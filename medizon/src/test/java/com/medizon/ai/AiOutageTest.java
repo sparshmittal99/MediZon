@@ -1,7 +1,7 @@
 package com.medizon.ai;
 
-import com.fasterxml.jackson.databind.ObjectMapper;
-import com.fasterxml.jackson.databind.node.ObjectNode;
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.node.ObjectNode;
 import com.medizon.domain.User;
 import com.medizon.service.CartService;
 import com.medizon.service.MedicineService;
@@ -246,7 +246,7 @@ class AiOutageTest {
         assertEquals("Your order MZ1 is Shipped; I added 2 packs.", a.text());
         assertTrue(a.cartChanged());
         verify(tools).execute(eq("add_to_cart"), argThat(args -> args.path("medicine_id").asLong() == 7), eq(user));
-        var sent = org.mockito.ArgumentCaptor.forClass(com.fasterxml.jackson.databind.node.ArrayNode.class);
+        var sent = org.mockito.ArgumentCaptor.forClass(tools.jackson.databind.node.ArrayNode.class);
         verify(groq, times(3)).complete(sent.capture(), any(), anyDouble());
         // the same conversation grows: system, user, then a call and its result per round
         assertTrue(sent.getValue().toString().contains("MZ1"));
@@ -276,7 +276,7 @@ class AiOutageTest {
                 new ChatFallback.Turn(true, "show me fever medicines"),
                 new ChatFallback.Turn(false, "Here are some:\n[Showed: Crocin (id 3); Dolo 650 (id 7)]"));
         new ChatFallback(groq, mock(GeminiClient.class), mock(AssistantTools.class), json).answer(user, "add the second one", history);
-        var sent = org.mockito.ArgumentCaptor.forClass(com.fasterxml.jackson.databind.node.ArrayNode.class);
+        var sent = org.mockito.ArgumentCaptor.forClass(tools.jackson.databind.node.ArrayNode.class);
         verify(groq).complete(sent.capture(), any(), anyDouble());
         var msgs = sent.getValue();
         // system, the two earlier turns (greeting dropped), "earlier replies may be out of date", the question

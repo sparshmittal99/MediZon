@@ -1,6 +1,6 @@
 package com.medizon.payment;
 
-import com.fasterxml.jackson.databind.JsonNode;
+import tools.jackson.databind.JsonNode;
 import com.medizon.domain.PaymentMethod;
 import com.medizon.service.BusinessException;
 import lombok.extern.slf4j.Slf4j;
