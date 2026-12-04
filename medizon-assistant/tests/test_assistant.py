@@ -450,6 +450,16 @@ class UnresolvedTests(unittest.TestCase):
         self.assertTrue(Chat().send("is it safe to take paracetamol during pregnancy")["unresolved"])
         self.assertTrue(Chat().send("what is the history of the roman empire")["unresolved"])
 
+    def test_question_about_a_medicine_we_sell_goes_to_the_llm_with_its_card(self):
+        out = Chat().send("side effects of cetirizine")
+        self.assertTrue(out["unresolved"])
+        self.assertTrue(out["cards"])
+
+    def test_question_about_a_medicine_we_dont_sell_goes_to_the_llm(self):
+        out = Chat().send("uses of montair")
+        self.assertTrue(out["unresolved"])
+        self.assertIn("couldn't find", out["reply"])
+
     def test_product_name_not_found_stays_ours(self):
         self.assertFalse(Chat().send("xyzzy plugh")["unresolved"])
 

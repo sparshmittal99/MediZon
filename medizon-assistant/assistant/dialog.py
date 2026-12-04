@@ -318,8 +318,12 @@ def medicine_info(ctx: Ctx, slots, step, answer) -> Reply:
     if step == "info":
         m = ctx.results.get("medicine_details")
         if not m or m.get("error"):
-            return _not_found(ctx, say(ctx, f"I couldn't find **{slots.get('query', 'that')}** in our catalog.",
-                                       [chip("Search the shop", href="/medicines")]))
+            # A question about a medicine we don't sell: the LLM knows medicines beyond our catalog, so it answers,
+            # whatever the length. This reply only stands when no LLM is up.
+            r = say(ctx, f"I couldn't find **{slots.get('query', 'that')}** in our catalog.",
+                    [chip("Search the shop", href="/medicines")])
+            r.unresolved = True
+            return r
         parts = [f"**{m['name']}**" + (f" ({m['salt']})" if m.get("salt") and m["salt"] != m["name"] else "")
                  + (f" by {m['manufacturer']}" if m.get("manufacturer") else "") + "."]
         parts.append(f"{money(m.get('price'))} for a pack of {m.get('pack', '')}."
@@ -328,11 +332,15 @@ def medicine_info(ctx: Ctx, slots, step, answer) -> Reply:
             parts.append(m["description"])
         parts.append("_This is general product information, not medical advice. Ask your doctor or pharmacist "
                      "before starting, stopping or changing a medicine._")
-        return say(ctx, "\n\n".join(parts),
-                   [chip("Set a reminder for it", payload={"intent": "set_reminder", "medicine_id": m["id"],
-                                                            "medicine_name": m["name"]}),
-                    chip("Cheaper brands", payload={"intent": "substitutes", "medicine_id": m["id"]})],
-                   cards=[medicine_card(m)], last_medicine={"id": m["id"], "name": m["name"], "in_stock": m.get("in_stock")})
+        r = say(ctx, "\n\n".join(parts),
+                [chip("Set a reminder for it", payload={"intent": "set_reminder", "medicine_id": m["id"],
+                                                         "medicine_name": m["name"]}),
+                 chip("Cheaper brands", payload={"intent": "substitutes", "medicine_id": m["id"]})],
+                cards=[medicine_card(m)], last_medicine={"id": m["id"], "name": m["name"], "in_stock": m.get("in_stock")})
+        # Uses, side effects, dosage, safety ...: the LLM answers the question itself, and the product card stays
+        # under its answer. This catalogue summary only stands when no LLM is up.
+        r.unresolved = True
+        return r
     if not slots.get("query") and not slots.get("medicine_id"):
         last = ctx.state.get("last_medicine")
         if last:

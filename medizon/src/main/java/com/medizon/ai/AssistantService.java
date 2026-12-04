@@ -94,11 +94,11 @@ public class AssistantService {
                     JsonNode cards = res.path("cards");
                     boolean byLlm = false;
                     if (res.path("unresolved").asBoolean(false)) {
-                        // Python couldn't answer: let the LLM, keeping Python's suggestion chips
+                        // Python couldn't answer: let the LLM, keeping Python's suggestion chips and any product
+                        // cards (a medicine question shows the medicine's card under the LLM's answer)
                         Optional<ChatFallback.Answer> answer = llm.answer(user, message, history);
                         if (answer.isPresent()) {
                             text = answer.get().text();
-                            cards = mapper.createArrayNode();
                             if (answer.get().cartChanged()) cartCount = cartService.count(user);
                             byLlm = true;
                         }
