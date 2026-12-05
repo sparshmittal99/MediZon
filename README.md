@@ -28,7 +28,7 @@ The web app can also use **Google Gemini** for reading prescriptions, and **Groq
 - **Billing address:** one optional billing address with an optional GSTIN, set from the account menu. Checkout shows it next to the delivery address and the tax invoice prints both. Without it, orders are billed to you at the delivery address.
 - **Family members:** add up to 12 people (mother, son ...), each with a **patient name** (their full name as doctors write it on prescriptions). Each has their own medicines, reminders, supply and refill settings. There is also a **Common (OTC)** shelf for household medicines.
 - **Who it's for:** in the cart, say how many packs each person gets (for example 2 for you and 1 for your mother), or put them on the common shelf. **Others** is for someone outside the family: it's delivered but not added to My medicines, and can share a line with family members. Prescription medicines must be for a named person. The cart and checkout show each line's patient.
-- **Payments:** cash on delivery, or simulated UPI and card payments. Delivery is free above ₹499, otherwise ₹40.
+- **Payments:** cash on delivery, cards and net banking through Razorpay, and UPI (through Razorpay once its account takes UPI, otherwise a built-in test mode). Delivery is free above ₹499, otherwise ₹40.
 - **MediZon Money:** a wallet that refunds can be paid into instantly. At checkout it shows the balance and pays as much of the order as it can; the rest is paid by cash, UPI or card. A notification says how much was paid with it. Spending on a cancelled order goes straight back. The balance and every movement are under **MediZon Money** in the account menu.
 - **Promo codes:** an **Apply coupon** box at checkout, with cards for the promos on offer (greyed out when the cart is below the minimum or the code is used up for the day). A promo comes off the medicines, not delivery, and shows in the order summary, on the order and on the invoice with its code.
 - **Several stores, one checkout:** each product comes from the nearest store delivering to you that has it. A cart that ships from several stores becomes one order per store, paid for once.
@@ -39,7 +39,7 @@ The web app can also use **Google Gemini** for reading prescriptions, and **Groq
   - **Pickup and refund:** where to collect the packs (where the order was delivered, another saved address or a new one, if MediZon serves that PIN code), the pickup date, and where the refund goes: the original payment method or MediZon Money for prepaid orders; MediZon Money, a UPI ID or a bank account for cash on delivery.
   - **Refund timing:** MediZon Money instantly at pickup, UPI 2 days and bank accounts or cards 7 days after pickup (admin-set). The refund is what was paid for the packs, after any promo. Track it through approval, pickup and refund, with the expected refund date.
 - **Prescriptions** (see [How prescriptions work](#how-prescriptions-work)):
-  - **Upload** up to 5 at once (one file per prescription, e.g. one per family member) from the category bar, the Prescriptions page or checkout.
+  - **Upload** up to 5 at once (one file per prescription, e.g. one per family member) from the category bar, the Prescriptions page or checkout; up to 20 a day, and up to 10 "read again" requests a day (each AI reading costs).
   - **Check before sending:** each upload shows the medicines, patient and doctor the AI read, and which family member it goes to. Remove a wrong file, add the doctor's name, then send it to the pharmacist.
   - **Straight into the cart:** once a pharmacist approves it, its medicines go into the cart under the family member whose patient name is on it (or **Others**), in the quantities prescribed.
   - **Order part now, the rest later:** a prescription allows the packs prescribed, across any number of orders and automatic refills. When everything's ordered it's **Used up** and a new one is needed.
@@ -62,9 +62,11 @@ The web app can also use **Google Gemini** for reading prescriptions, and **Groq
 - **One-off reminders**, e.g. "book a blood test on Friday at 9".
 - **Android app** ([`mobile/`](mobile)): the site in a native shell with a splash screen and app-style touches, and dose alarms that ring like an alarm clock even with the app closed. The phone links once (`/api/app/link`), then fetches the next 7 days of doses with a sync token (`/api/app/schedule`) and reports Taken / Skip from the alarm screen (`/api/app/doses`), so alarms ring even while the server sleeps. App-only styling is in `css/app.css` and `js/app.js`, loaded only when the user agent contains `MediZonApp`; the website itself is unchanged. Every other notification also arrives as a phone notification, even with the app closed, once Firebase Cloud Messaging is set up (`FIREBASE_SERVICE_ACCOUNT` on the server, `mobile/firebase.properties` in the app; both free).
 - **Settings** (`/settings`): dark mode (a sun/moon switch, kept per browser; light mode is unchanged) and language. Signed-out visitors also get the dark mode switch in the footer next to the language picker. In the Android app, dark mode, language, text size and reduced motion are in the app's own settings instead, alongside ringing, ringtone, snooze and permissions.
-- **Staying signed in:** on the website, "Keep me signed in" lasts 14 days. The Android app has no checkbox: it stays signed in until the user signs out or clears the app's data (a Render restart without `REMEMBER_ME_KEY` also signs everyone out). Signing out a device from Account > See devices, "Sign out all other devices" and password changes end remembered sign-ins there too. The admin account signs in on one device at a time: another device is refused while the first is in use (used in the last 35 minutes and not signed out); once it's idle, signing in elsewhere signs it out.
+- **Signing up:** a 6-digit code is emailed to the address, and the account works once it's entered on the same browser (or after signing in again with the password). Nobody can claim someone else's email, and an account registered by someone else but never verified is taken back by its owner's own sign-up. Accounts from before this count as verified.
+- **Staying signed in:** on the website, "Keep me signed in" lasts 14 days. The Android app has no checkbox: it stays signed in until the user signs out or clears the app's data (a restart without `REMEMBER_ME_KEY` also signs everyone out). Signing out a device from Account > See devices, "Sign out all other devices" and password changes end remembered sign-ins there too.
+- **Two-step sign-in (2FA):** with an authenticator app, a code is asked at every sign-in on a device that isn't trusted, the admin included. The admin account signs in on one device at a time: while another device is in use (used in the last 35 minutes and not signed out), the code page offers to sign it out and continue; otherwise the usual code page appears, and any older sign-ins end once the code is right.
 - **Account settings:** change your password (current password first, then the new one twice; other devices are signed out) and See devices: every signed-in browser and phone with when it signed in, a Sign out button for each, and "Sign out all other devices".
-- **Help & support:** quick answers to common questions, then a support ticket (topic, description, an order, up to 3 photos) if still needed. A customer can have 5 open tickets and raise 10 a day.
+- **Help & support:** quick answers to common questions, then a support ticket (topic, description, an order, up to 3 photos) if still needed. A customer can have 5 open tickets, raise 10 a day and attach up to 30 photos a day.
 - **Delete account:** personal data is deleted; orders and invoices are kept without name, phone or address, as the accounts require.
 - **Notification centre**, profile, and feedback to the pharmacist.
 - **Scheduled downtime notices:** when the admin announces maintenance, customers get a short notification (bell, browser, Android phone notification) and an email, and every page shows a banner until it's over. A cancellation is announced the same way.
@@ -89,7 +91,8 @@ Staff accounts run the shop only; they can't shop, order or set reminders.
 - **GST invoices:** CGST + SGST for customers in the seller's state, IGST otherwise; HSN code and GST rate per medicine; consecutive numbers per financial year (`MZ/2026-27/00001`).
 - **Returns:** review the photos, approve or reject with a note, see the pickup address and where the refund goes, move the pickup to another day (the customer is told), mark picked up (choose whether the packs go back into stock). MediZon Money refunds are paid at pickup; others are paid automatically on their day, or sooner with **Mark refunded now**.
 - **Promos (admin):** add and edit promo codes (percent or flat, optional cap, minimum order, uses per customer each day, optional last day), switch them on or off, and see how often each was used and how much it gave away. A code that has been used can't be renamed; switch it off and add a new one.
-- **Return settings (admin):** the return window, the pickup range (days after the request) and how many days UPI, bank and card refunds take after pickup. New returns use them; returns already requested keep what they were shown.
+- **Return settings (admin):** the return window, the pickup range (days after the request), how many days UPI, bank and card refunds take after pickup, and the amount above which a return or exchange that store staff raise for a customer waits for the admin's approval (₹500 by default; ₹0 for all of them). New returns use them; returns already requested keep what they were shown.
+- **Returns raised by staff:** staff can raise a return or exchange for a customer (after a support ticket, say). Store staff can refund only to the original payment method or MediZon Money; only the admin can send a refund to a UPI ID or bank account.
 - **Sales and returns report:** a date range, a month or a financial year, shown day-wise or month-wise. Export to **Excel** (summary with GST totals, plus optional month-wise, day-wise, orders, medicines sold, HSN summary and returns sheets) or **CSV**.
 - **Prescription review:** each prescription arrives with an **AI score** out of 100 built from checks a pharmacist makes anyway (legible, doctor, registration number, signature, date, patient, medicines read, in the catalogue) and any concerns the AI noticed. Clear ones are **fast-tracked** to the top of the queue. The list of medicines and packs is **pre-filled** from the AI reading and the customer's cart (tagged *AI read*, *In cart*, *Check on file*), so the pharmacist checks it against the file, confirms doctor, patient and date, and approves. The pharmacist always decides; the score never approves anything. Uploads the customer hasn't sent are never shown to staff.
 - **Stores and catalogues:** the admin keeps the master catalogue (medicines, images, HSN code, GST rate, MRP, prescription-only or not) and the stores. Each store lists products from it with its own stock, batch expiry and, for OTC medicines, its own price (never above MRP); prescription medicines sell at the master price everywhere. Low stock (under 50 packs) is listed, soon-to-expire stock is highlighted and expired stock can't be sold.
@@ -107,7 +110,8 @@ It's available on every page after sign-in.
 - **Admins** can ask what needs attention, check stock and the low-stock list, get review insights, and set their own reminders.
 - **Emergencies** (chest pain, overdose, self-harm and so on) always get a "call 112" reply first.
 - **Hybrid:** the Python assistant answers first (it's free, instant and can act). Questions it can't answer, such as "can I take Dolo with alcohol?", go to Groq (or Gemini when Groq is down or out of quota), which gives general information with health guardrails (no diagnosis or dose changes, emergencies to 112) and replies in the customer's language, Hindi and Hinglish included. Groq can also act through the same actions as the Python assistant (orders, returns, cart, dose reminders and reminders), as the signed-in user, so chat keeps working while the Python service is asleep. Gemini can't act; it points to the right page.
-- **Limits:** the assistant can only do what the signed-in user is allowed to do. If the Python service is down or asleep, Groq or Gemini answers instead; if all of them are down, the chat says it's offline. The rest of the app keeps working either way.
+- **Medicine questions:** uses, side effects, dosage and precautions go to Groq, for any medicine, including ones MediZon doesn't stock. For a medicine in the catalogue its card (price, stock, add to cart) shows under the answer; for one that isn't, the answer says so and offers what's sold with the same salt.
+- **Limits:** the assistant can only do what the signed-in user is allowed to do, and takes up to 20 messages a minute and 300 a day per account, so the AI quota can't be used up by a script. If the Python service is down or asleep, Groq or Gemini answers instead; if all of them are down, the chat says it's offline. The rest of the app keeps working either way.
 
 ---
 
@@ -116,20 +120,22 @@ It's available on every page after sign-in.
 ### Backend: `medizon/`
 | Technology | Version |
 |---|---|
-| Java | 17 |
-| Spring Boot | 3.3.5 |
-| Spring Framework | 6.1.14 |
-| Spring Security | 6.3.4 |
-| Spring Data JPA / Hibernate ORM | 6.5.3.Final |
-| Spring JDBC (`JdbcTemplate`, for the sales report queries) | from Spring Boot 3.3.5 |
-| Embedded Tomcat | 10.1.31 |
-| Thymeleaf (+ Spring Security extras) | 3.1.2 |
-| Spring Validation, Spring Mail, Spring Scheduling | from Spring Boot 3.3.5 |
+| Java | 25 (LTS) |
+| Spring Boot | 4.2.0 |
+| Spring Framework | 7.1.0 |
+| Spring Security | 7.2.0 |
+| Spring Data JPA / Hibernate ORM | 7.4.15.Final |
+| Jackson (JSON) | 3.1.8 |
+| Spring JDBC (`JdbcTemplate`, for the sales report queries) | from Spring Boot 4.2.0 |
+| Embedded Tomcat | 11.0.27 |
+| Thymeleaf (+ Spring Security extras) | 3.1.7 |
+| Spring Validation, Spring Mail, Spring Scheduling | from Spring Boot 4.2.0 |
+| Razorpay API (card and net banking payments, refunds) | called over REST |
 | Apache POI (`poi-ooxml`, Excel export) | 5.3.0 |
 | Google Gemini API (optional: prescription reading, backup chat fallback) | `gemini-flash-latest` by default, called over REST |
 | Groq API (optional: chat fallback) | `openai/gpt-oss-120b`, then `openai/gpt-oss-20b` by default, called over REST |
-| PostgreSQL JDBC driver | 42.7.4 |
-| Lombok | 1.18.46 |
+| PostgreSQL JDBC driver | 42.7.14 |
+| Lombok | 1.18.48 |
 | JUnit 5 + Mockito (tests) | from `spring-boot-starter-test` |
 | Maven | 3.9+ |
 
@@ -387,23 +393,33 @@ After a failure each is skipped for a while (Gemini 2 minutes, 15 if the quota r
 
 - **Invoices:** prices include GST. When an order ships it gets the next invoice number of the financial year. Each line's taxable value is worked back out of the price (`taxable = price × 100 / (100 + rate)`), split into CGST + SGST or IGST by the delivery state. Delivery is taxed at the main item's rate. The invoice prints **Bill to** (the billing address and GSTIN, or you) and **Ship to** (the receiver and delivery address).
 - **Promos on invoices:** a promo is a discount given on the invoice, so each line's share comes off its value before GST is worked out. The invoice shows a Discount column, the amount before the promo, the promo discount with its code, and how the order was paid (e.g. MediZon Money ₹120 + UPI ₹80).
-- **Returns:** Requested → Approved (or Rejected, with a note) → Picked up → Refunded. Pickup takes the packs out of the family member's supply and can put them back into stock. The refund is what was paid for the packs returned, after the promo. Whatever was paid with MediZon Money goes back to MediZon Money at pickup; the rest goes to the chosen method on its refund day, paid by an hourly job (payments are simulated, as at checkout). Approving after the planned pickup day books the next one.
+- **Returns:** Requested → Approved (or Rejected, with a note) → Picked up → Refunded. Pickup takes the packs out of the family member's supply and can put them back into stock. The refund is what was paid for the packs returned, after the promo. Whatever was paid with MediZon Money goes back to MediZon Money at pickup; the rest goes to the chosen method on its refund day, paid by an hourly job (back through Razorpay for orders paid online). Approving after the planned pickup day books the next one.
+- **Money is moved once:** cancellations, return pickups and refunds lock the order (and the return) first, so a double click or two staff at once can't pay twice. A Razorpay refund is looked up before it's made, so one retried after a failure or restart is never paid out again.
 - **Sales report:** sales count on the day an order was placed, refunds on the day they were paid out, and net revenue = sales − refunds.
 
 ---
 
 ## Deploy
 
-The live demo runs on [Render](https://render.com) and redeploys from GitHub:
+The live site runs on an **Azure virtual machine** (Ubuntu 24.04, Java 25) with **Azure Database for PostgreSQL** on a private network, behind **Cloudflare**:
 
-1. **Push** your changes to `main`. With auto-deploy on, Render rebuilds from `medizon/Dockerfile`.
+- **Only Cloudflare reaches it:** the firewall lets in HTTPS from Cloudflare's addresses alone; Caddy terminates TLS with a Cloudflare origin certificate and passes requests to the app on `127.0.0.1:8080`. SSH isn't open to the internet.
+- **Every push to `main` deploys itself:** [`.github/workflows/deploy-azure.yml`](.github/workflows/deploy-azure.yml) runs the tests, builds the jar and installs it on the server, which keeps the previous release and goes back to it if the new one doesn't report ready.
+- **Secrets** (database, admin, AI and payment keys) live in an environment file on the server, never in the repository.
+- **Database changes apply themselves** on start: new tables and columns are created and older data is upgraded (no manual SQL).
+- **Check** `/actuator/health` says UP.
+- **Upgrading Java:** install the new JDK on the server before pushing a build that needs it, or the new release won't start.
+
+### On Render instead
+
+The project also runs on [Render](https://render.com), kept as a standby:
+
+1. **Push** to `main`. With auto-deploy on, Render rebuilds from `medizon/Dockerfile`.
 2. **Environment** of the **web app** service: the database (`DB_URL`, `DB_USER`, `DB_PASSWORD`), `MEDIZON_ADMIN_*`, `BASE_URL`, `SELLER_*`, and `GEMINI_API_KEY` and `GROQ_API_KEY` for AI. Paste secrets in Render only, never in the repository.
 3. **Assistant (optional):** deploy `medizon-assistant` as a second web service from its Dockerfile, then set `ASSISTANT_URL` on the web app to its address (and the same `ASSISTANT_TOKEN` on both). Without it, the chat uses Groq or Gemini.
-4. **Database changes apply themselves** on start: new tables and columns are created and older data is upgraded (no manual SQL).
-5. **Check** `/actuator/health` says UP.
 
-Before real customers use it:
-- **Uploaded files** (prescriptions, photos, images) live in `UPLOAD_DIR`. Render's disk is wiped on every deploy unless you attach a persistent disk and point `UPLOAD_DIR` at it.
+Before real customers use it, wherever it runs:
+- **Uploaded files** (prescriptions, photos, images) live in `UPLOAD_DIR`. On Render the disk is wiped on every deploy unless you attach a persistent disk and point `UPLOAD_DIR` at it.
 - **Free plans sleep** when idle, and reminders and back-in-stock checks don't run while asleep.
 - Use a **paid Gemini key** (the free tier may use what's sent for training), and set your real **seller details** for invoices.
 
