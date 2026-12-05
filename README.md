@@ -159,7 +159,7 @@ It's available on every page after sign-in.
 ### Database and tooling
 | Technology | Version |
 |---|---|
-| PostgreSQL | 16 |
+| PostgreSQL | 18 |
 | Docker / Docker Compose | optional, for running Postgres or everything |
 
 ---
@@ -170,7 +170,7 @@ It's available on every page after sign-in.
 - **JDK 25 or newer.** Check with `java -version`.
 - **Maven 3.9+.** Check with `mvn -v`. You can also run the project from IntelliJ or VS Code instead.
 - **Python 3.10+.** Check with `python --version`.
-- **PostgreSQL 16:** either Docker Desktop, or a local PostgreSQL install.
+- **PostgreSQL 18:** either Docker Desktop, or a local PostgreSQL install.
 
 ### 2. Clone
 ```bash
