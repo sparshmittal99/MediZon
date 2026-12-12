@@ -113,6 +113,26 @@ class PushTokenWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(
     }
 }
 
+/**
+ * The "new app version" push with automatic updates on: download it now and install it if MediZon isn't open (else
+ * when it's left). If it can't be downloaded, the usual notification is shown instead.
+ */
+class AutoUpdateWorker(ctx: Context, params: WorkerParameters) : CoroutineWorker(ctx, params) {
+    override suspend fun doWork(): Result = withContext(Dispatchers.IO) {
+        val c = applicationContext
+        val ok = try {
+            val newer = Updater.fetchNewer(c) ?: return@withContext Result.success()
+            Updater.prepareSilently(c, newer)
+        } catch (e: Exception) { false }
+        if (!ok) {
+            if (runAttemptCount < 2) return@withContext Result.retry()
+            Notifications.push(c, inputData.getString("nid") ?: "app-update", inputData.getString("title") ?: "MediZon app update",
+                inputData.getString("body") ?: "Tap to update the app.", MainActivity.UPDATE_PATH)
+        }
+        Result.success()
+    }
+}
+
 /** Receives data-only FCM messages and FCM token changes. */
 class PushService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
@@ -170,6 +190,16 @@ class PushService : FirebaseMessagingService() {
         }
         // Shown on the phone whether MediZon is open or closed, like the in-app notification.
         val nid = d["nid"]?.takeIf { it.isNotBlank() } ?: (d["type"] + ":" + d["title"] + ":" + d["body"])
+        // A new app version, with automatic updates on: downloaded and installed in the background instead; the
+        // notification shows only if that can't be done (AutoUpdateWorker)
+        if (d["link"] == MainActivity.UPDATE_PATH && Updater.autoInstallOn(this)) {
+            val req = OneTimeWorkRequestBuilder<AutoUpdateWorker>()
+                .setConstraints(Constraints.Builder().setRequiredNetworkType(NetworkType.CONNECTED).build())
+                .setInputData(workDataOf("nid" to nid, "title" to (d["title"] ?: ""), "body" to (d["body"] ?: "")))
+                .build()
+            WorkManager.getInstance(this).enqueueUniqueWork("app-auto-update", ExistingWorkPolicy.REPLACE, req)
+            return
+        }
         Notifications.push(this, nid, d["title"] ?: "", d["body"] ?: "", d["link"] ?: "")
     }
 

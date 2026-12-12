@@ -65,6 +65,9 @@ class AlarmService : Service() {
          */
         @Volatile private var keeper: AlarmService? = null
 
+        /** An alarm is ringing or its notification is being kept: no app update may close the app now (Updater). */
+        fun busy(): Boolean = instance != null || keeper != null
+
         /** Screen-off right after the ring starts can be the device settling, not the power button. */
         private const val SCREEN_OFF_GRACE_MS = 1_500L
 

@@ -171,6 +171,7 @@ class BootReceiver : BroadcastReceiver() {
             Intent.ACTION_TIMEZONE_CHANGED,
             "android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" -> {
                 AlarmScheduler.rescheduleAllFromStore(context)
+                if (intent.action == Intent.ACTION_MY_PACKAGE_REPLACED) Updater.afterUpdate(context)
                 if (Store.isLinked(context)) {
                     Sync.syncNow(context)
                     Sync.ensurePeriodic(context)

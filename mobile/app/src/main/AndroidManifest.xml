@@ -22,6 +22,8 @@
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <!-- App updates from the website (Updater.kt): Android still asks the user before installing -->
     <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
+    <!-- "Install updates automatically" (Android 12+): updates of this app, once it installed itself, without asking -->
+    <uses-permission android:name="android.permission.UPDATE_PACKAGES_WITHOUT_USER_ACTION" />
     <!-- Only needed on Android 8/9 for DownloadManager to save into the public Downloads folder. -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"

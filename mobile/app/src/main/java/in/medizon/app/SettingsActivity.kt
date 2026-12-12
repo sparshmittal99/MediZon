@@ -60,6 +60,7 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var alarmCheckRow: Row
     private lateinit var lockRow: Row
     private lateinit var updateRow: Row
+    private lateinit var autoUpdateRow: Row
 
     private val ringtonePicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         val data = res.data ?: return@registerForActivityResult
@@ -224,6 +225,11 @@ class SettingsActivity : AppCompatActivity() {
             open(Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.BASE_URL)))
         }
         row("Notification settings", "Sounds and channels for MediZon") { openAppNotificationSettings() }
+        autoUpdateRow = switchRow("Install updates automatically", Updater.autoInstallOn(this)) { on ->
+            if (!Updater.autoInstallSupported()) { autoUpdateRow.switch?.isChecked = false; toast("Needs Android 12 or later"); return@switchRow }
+            Updater.setAutoInstall(this, on)
+            refresh()
+        }
         // The version row: tapping it checks for a newer version (Updater)
         updateRow = row("About", versionText()) { checkForUpdates() }
     }
@@ -333,6 +339,15 @@ class SettingsActivity : AppCompatActivity() {
         setSummary(vibrateRow, if (AppSettings.vibrate(this)) "On" else "Off")
         setSummary(ringForRow, AppSettings.ringLabel(AppSettings.ringSeconds(this)))
         setSummary(snoozeRow, "${AppSettings.snoozeMinutes(this)} minutes")
+
+        val auto = Updater.autoInstallOn(this)
+        autoUpdateRow.switch?.isChecked = auto
+        setSummary(autoUpdateRow, when {
+            !Updater.autoInstallSupported() -> "Needs Android 12 or later. Updates are offered to install instead."
+            auto -> "New versions download in the background and install when you leave MediZon. The first one asks once."
+            else -> "Off · You're asked before each update"
+        })
+        setEnabled(autoUpdateRow, Updater.autoInstallSupported())
 
         val lockOn = AppLock.isOn(this)
         lockRow.switch?.isChecked = lockOn

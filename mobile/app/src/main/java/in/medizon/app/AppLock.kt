@@ -36,7 +36,11 @@ object AppLock {
     @Volatile private var expectingReturn = false
     /** Closed with Back while unlocked: the next open stays unlocked. */
     @Volatile private var closedByBack = false
-    private var guardedStarted = 0
+    @Volatile private var guardedStarted = 0
+    private val handler = android.os.Handler(android.os.Looper.getMainLooper())
+
+    /** No MediZon screen is showing (it was left, or only a dose alarm or a background job is running). */
+    fun inBackground(): Boolean = guardedStarted == 0
 
     fun isOn(c: Context): Boolean = c.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(K_ON, false)
 
@@ -100,7 +104,13 @@ object AppLock {
             override fun onActivityStopped(a: Activity) {
                 if (!guarded(a)) return
                 guardedStarted = maxOf(0, guardedStarted - 1)
-                if (guardedStarted == 0 && !a.isChangingConfigurations) backgroundAt = SystemClock.elapsedRealtime()
+                if (guardedStarted == 0 && !a.isChangingConfigurations) {
+                    backgroundAt = SystemClock.elapsedRealtime()
+                    // Really left (not off to a UPI app, the camera or a picker it opened): a ready update can install
+                    if (!expectingReturn) handler.postDelayed({
+                        if (guardedStarted == 0 && !expectingReturn) Updater.onAppLeft(app)
+                    }, 5_000)
+                }
             }
             override fun onActivityCreated(a: Activity, b: Bundle?) {}
             override fun onActivityPaused(a: Activity) {}
