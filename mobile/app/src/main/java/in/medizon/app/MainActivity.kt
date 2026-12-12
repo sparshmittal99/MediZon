@@ -110,6 +110,10 @@ class MainActivity : AppCompatActivity() {
     private lateinit var errorBody: TextView
     private lateinit var retryButton: Button
     private lateinit var splashView: View
+    private lateinit var lockView: View
+
+    // App lock: the phone's unlock prompt is up
+    private var unlocking = false
 
     private var splashDone = false
     private var pageLoading = false
@@ -236,6 +240,8 @@ class MainActivity : AppCompatActivity() {
         errorBody = findViewById(R.id.errorBody)
         retryButton = findViewById(R.id.retryButton)
         splashView = findViewById(R.id.splash)
+        lockView = findViewById(R.id.lockView)
+        findViewById<Button>(R.id.unlockButton).setOnClickListener { askToUnlock() }
 
         // Status bar dark green with light icons; nav bar stays dark green until the splash is gone.
         window.statusBarColor = ContextCompat.getColor(this, R.color.mz_header)
@@ -271,6 +277,7 @@ class MainActivity : AppCompatActivity() {
     override fun onResume() {
         super.onResume()
         foreground = true
+        checkLock()
         webView.onResume()
         notifyPageStatus()
         applyThemeColors()
@@ -288,6 +295,7 @@ class MainActivity : AppCompatActivity() {
         foreground = false
         // Away to pick a file / take a photo or fix alarm settings: the page is waiting on that, so no refresh after
         pausedAt = if (fileCallback != null || fixing || voiceListening) 0L else SystemClock.elapsedRealtime()
+        if (fileCallback != null || fixing || voiceListening) AppLock.expectReturn()
         webView.onPause()
         CookieManager.getInstance().flush()
         super.onPause()
@@ -307,6 +315,40 @@ class MainActivity : AppCompatActivity() {
         (webView.parent as? android.view.ViewGroup)?.removeView(webView)
         webView.destroy()
         super.onDestroy()
+    }
+
+    // ---------------------------------------------------------------- app lock
+
+    /** App lock on and the app was away long enough (or just started): cover the page and ask for the phone's unlock. */
+    private fun checkLock() {
+        if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!AppLock.isOn(this))
+        if (!AppLock.needsUnlock(this)) { lockView.visibility = View.GONE; return }
+        if (!AppLock.phoneIsSecure(this)) {
+            // The phone's screen lock was removed: nothing left to unlock with, so the lock turns itself off
+            AppLock.setOn(this, false)
+            lockView.visibility = View.GONE
+            toast("App lock turned off: this phone no longer has a screen lock")
+            return
+        }
+        lockView.visibility = View.VISIBLE
+        askToUnlock()
+    }
+
+    private fun askToUnlock() {
+        if (unlocking) return
+        unlocking = true
+        AppLock.prompt(this, "Unlock MediZon", "Use your fingerprint or screen lock") { ok, error ->
+            unlocking = false
+            if (ok) {
+                AppLock.markUnlocked()
+                lockView.animate().alpha(0f).setDuration(180).withEndAction {
+                    lockView.visibility = View.GONE
+                    lockView.alpha = 1f
+                }.start()
+            } else if (error != null) {
+                toast(error.toString())
+            }
+        }
     }
 
     // ---------------------------------------------------------------- splash
@@ -607,6 +649,7 @@ class MainActivity : AppCompatActivity() {
                     selector = null
                 }
                 try {
+                    AppLock.expectReturn()
                     startActivity(intent)
                     return
                 } catch (e: ActivityNotFoundException) {
@@ -618,6 +661,7 @@ class MainActivity : AppCompatActivity() {
             return
         }
         try {
+            AppLock.expectReturn()
             startActivity(Intent(Intent.ACTION_VIEW, uri).addCategory(Intent.CATEGORY_BROWSABLE))
         } catch (e: ActivityNotFoundException) {
             toast("No app found to open this link")
@@ -691,7 +735,9 @@ class MainActivity : AppCompatActivity() {
     private fun setupBack() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (popupContainer != null) {
+                if (lockView.visibility == View.VISIBLE) {
+                    moveTaskToBack(true)
+                } else if (popupContainer != null) {
                     closePopup()
                 } else if (webView.canGoBack()) {
                     hideError()
@@ -883,6 +929,7 @@ class MainActivity : AppCompatActivity() {
 
     fun printPage(title: String) {
         val pm = getSystemService(Context.PRINT_SERVICE) as PrintManager
+        AppLock.expectReturn()
         pm.print(title, webView.createPrintDocumentAdapter(title), null)
     }
 
@@ -923,6 +970,7 @@ class MainActivity : AppCompatActivity() {
      * package and signing key in the same Google Cloud project.
      */
     fun startGoogleSignIn(clientId: String, nonce: String) {
+        AppLock.expectReturn()
         val option = GetSignInWithGoogleOption.Builder(clientId).setNonce(nonce).build()
         val request = GetCredentialRequest.Builder().addCredentialOption(option).build()
         lifecycleScope.launch {

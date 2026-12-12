@@ -11,6 +11,7 @@ class MediZonApplication : Application() {
         super.onCreate()
         AppSettings.applyTheme(AppSettings.theme(this))
         Push.init(this)
+        AppLock.track(this)
         createChannels()
         // Any wake-up (a push, the periodic sync, a widget, opening the app) first puts back alarms Android removed,
         // e.g. after a battery saver force-stopped the app; off the main thread

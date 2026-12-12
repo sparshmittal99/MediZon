@@ -58,6 +58,7 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var alarmsRow: Row
     private lateinit var syncRow: Row
     private lateinit var alarmCheckRow: Row
+    private lateinit var lockRow: Row
 
     private val ringtonePicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         val data = res.data ?: return@registerForActivityResult
@@ -136,6 +137,12 @@ class SettingsActivity : AppCompatActivity() {
 
     override fun onResume() {
         super.onResume()
+        if (AppLock.needsUnlock(this)) {
+            // Away too long with App lock on: the main screen asks for the unlock, then the user can come back here
+            startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_CLEAR_TOP or Intent.FLAG_ACTIVITY_SINGLE_TOP))
+            finish()
+            return
+        }
         refresh()
     }
 
@@ -158,6 +165,12 @@ class SettingsActivity : AppCompatActivity() {
         textSizeRow = row("Text size") { chooseTextSize() }
         motionRow = switchRow("Reduce motion", AppSettings.reduceMotion(this)) {
             AppSettings.setReduceMotion(this, it); refresh()
+        }
+
+        section("Security")
+        lockRow = switchRow("App lock", AppLock.isOn(this)) { on ->
+            lockRow.switch?.isChecked = !on // stays as it was until the phone confirms it's the owner
+            if (on) turnLockOn() else turnLockOff()
         }
 
         section("Dose alerts")
@@ -319,6 +332,11 @@ class SettingsActivity : AppCompatActivity() {
         setSummary(ringForRow, AppSettings.ringLabel(AppSettings.ringSeconds(this)))
         setSummary(snoozeRow, "${AppSettings.snoozeMinutes(this)} minutes")
 
+        val lockOn = AppLock.isOn(this)
+        lockRow.switch?.isChecked = lockOn
+        setSummary(lockRow, if (lockOn) "On · asks for your fingerprint or screen lock when you open MediZon"
+            else "Use your fingerprint or phone screen lock to open MediZon")
+
         val s = Bridge.status(this)
         status(notifRow, s.getBoolean("notifications"))
         status(exactRow, s.getBoolean("exactAlarms"))
@@ -417,6 +435,7 @@ class SettingsActivity : AppCompatActivity() {
             putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
             putExtra(RingtoneManager.EXTRA_RINGTONE_EXISTING_URI, AppSettings.ringtoneUri(this@SettingsActivity))
         }
+        AppLock.expectReturn()
         try { ringtonePicker.launch(intent) } catch (e: ActivityNotFoundException) { toast("No ringtone picker on this phone") }
     }
 
@@ -467,6 +486,36 @@ class SettingsActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun turnLockOn() {
+        if (!AppLock.phoneIsSecure(this)) {
+            AlertDialog.Builder(this)
+                .setTitle("Set a screen lock first")
+                .setMessage("App lock uses your phone's own fingerprint or screen lock (PIN, pattern or password). This phone doesn't have one yet.")
+                .setPositiveButton("Open settings") { _, _ -> open(Intent(Settings.ACTION_SECURITY_SETTINGS), Intent(Settings.ACTION_SETTINGS)) }
+                .setNegativeButton(android.R.string.cancel, null)
+                .show()
+            return
+        }
+        AppLock.prompt(this, "Turn on App lock", "Confirm it's you with your fingerprint or screen lock") { ok, error ->
+            if (ok) {
+                AppLock.setOn(this, true)
+                toast("App lock is on. MediZon will ask to unlock when you open it.")
+            } else if (error != null) toast(error.toString())
+            refresh()
+        }
+    }
+
+    private fun turnLockOff() {
+        if (!AppLock.phoneIsSecure(this)) { AppLock.setOn(this, false); refresh(); return }
+        AppLock.prompt(this, "Turn off App lock", "Confirm it's you with your fingerprint or screen lock") { ok, error ->
+            if (ok) {
+                AppLock.setOn(this, false)
+                toast("App lock is off")
+            } else if (error != null) toast(error.toString())
+            refresh()
+        }
+    }
+
     private fun fixNotifications() {
         if (Build.VERSION.SDK_INT >= 33 &&
             ContextCompat.checkSelfPermission(this, Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
@@ -498,6 +547,7 @@ class SettingsActivity : AppCompatActivity() {
     }
 
     private fun open(intent: Intent, fallback: Intent? = null) {
+        AppLock.expectReturn()
         try {
             startActivity(intent)
         } catch (e: ActivityNotFoundException) {

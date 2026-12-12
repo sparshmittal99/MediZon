@@ -52,6 +52,13 @@ public class Prescription {
     private LocalDateTime reviewedAt;
     private LocalDate validUntil;
 
+    /**
+     * The last expiry reminder sent (PrescriptionExpiryReminders): 0 none, 1 "expires in a few days", 2 "expires
+     * tomorrow / today", 3 "has expired". Set back to 0 whenever it's approved again with a new date.
+     */
+    @Column(columnDefinition = "integer default 0 not null")
+    private int expiryNoticeStage;
+
     /** The AI's reading of the file as JSON ({@code PrescriptionReading}); null if not read or it couldn't be. */
     @Column(columnDefinition = "text")
     private String aiReading;

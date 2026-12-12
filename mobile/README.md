@@ -99,6 +99,12 @@ The app now puts removed alarms back whenever it wakes for any reason: a push, t
 Open them from the site's "App settings" entry (`MediZonApp.openSettings()`).
 
 - **Appearance:** Dark mode (off by default), or "Match phone setting". The website reads this via `MediZonApp.theme()` and can change it via `MediZonApp.setTheme()`.
+- **Security: App lock** (off by default, `AppLock.kt`). It uses the phone's own fingerprint, face or screen lock (PIN, pattern or password), and needs a screen lock on the phone to be turned on.
+  - Turning it on or off asks for that unlock first.
+  - When it's on, MediZon locks on every fresh start and after 30 s in the background.
+  - Coming back from the camera, file picker, voice input, print, Google sign-in or a UPI/payment app doesn't lock (up to 10 min away).
+  - Dose alarms ring and can be answered without unlocking. Recents shows no preview of the page (Android 13+).
+  - If the phone's screen lock is removed, App lock turns itself off.
 - **Dose alerts**
   - **Ring phone like a call** (on by default): an incoming-call style full-screen popup with your ringtone, looping on the alarm stream.
   - When it's off, you get a normal heads-up notification with Taken / Skip / Snooze instead.

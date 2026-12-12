@@ -297,6 +297,7 @@ public class PrescriptionService {
         String full = quantityNote == null ? typed : typed == null ? quantityNote : quantityNote + " " + typed;
         p.setReviewerNote(full == null ? null : full.length() > 1000 ? full.substring(0, 999) + "…" : full);
         p.setValidUntil(approve ? (validUntil != null ? validUntil : LocalDate.now().plusMonths(6)) : null);
+        p.setExpiryNoticeStage(0);      // a new date: its expiry reminders start over
         p.setReviewedAt(LocalDateTime.now());
 
         if (approve) {

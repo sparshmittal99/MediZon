@@ -42,4 +42,7 @@
     <string name="channel_due_desc">An alarm that stopped ringing before it was answered. No sound.</string>
     <string name="channel_dose_updates">Dose updates</string>
     <string name="channel_dose_updates_desc">Confirms a dose right after it is marked Taken or Skipped.</string>
+    <string name="lock_title">MediZon is locked</string>
+    <string name="lock_body">Use your fingerprint or phone screen lock to open MediZon.</string>
+    <string name="unlock">Unlock</string>
 </resources>

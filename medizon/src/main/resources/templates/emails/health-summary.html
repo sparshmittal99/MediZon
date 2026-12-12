@@ -1,0 +1,143 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <meta name="x-apple-disable-message-reformatting">
+    <title th:text="${r.person()} + '’s health summary'">Health summary</title>
+    <style>
+        @media only screen and (max-width: 520px) {
+            .mz-wrap { padding: 12px 6px !important; }
+            .mz-card { width: 100% !important; max-width: 100% !important; border-radius: 8px !important; }
+            .mz-header { padding: 18px 20px !important; }
+            .mz-body { padding: 22px 18px !important; }
+            .mz-footer { padding: 18px 20px !important; }
+            .mz-stat { display: block !important; width: 100% !important; margin-bottom: 8px !important; }
+            .mz-btn { display: block !important; width: 100% !important; box-sizing: border-box !important; text-align: center !important; }
+        }
+    </style>
+</head>
+<body style="margin: 0; padding: 0; background-color: #F6F9F7; font-family: 'Figtree', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, Helvetica, Arial, sans-serif; color: #17302A; line-height: 1.5;">
+<!-- The monthly health summary (HealthSummaryService): one member, one month. Plain values only (records). -->
+<table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="background-color: #F6F9F7; padding: 32px 16px;" class="mz-wrap">
+    <tr>
+        <td align="center">
+            <table role="presentation" width="100%" class="mz-card" cellspacing="0" cellpadding="0"
+                   style="max-width: 600px; background-color: #ffffff; border-radius: 12px; border: 1px solid #D3E3DB; overflow: hidden;">
+
+                <!-- Header -->
+                <tr>
+                    <td class="mz-header" style="background-color: #0E6B57; padding: 22px 30px;">
+                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                            <tr>
+                                <td valign="middle">
+                                    <img src="cid:medizonLogo" width="34" height="34" alt="MediZon" style="display: inline-block; vertical-align: middle; width: 34px; height: 34px; border: 0;">
+                                    <span style="display: inline-block; vertical-align: middle; margin-left: 10px; font-size: 24px; font-weight: 800; color: #ffffff; letter-spacing: -0.5px;">MediZon</span>
+                                </td>
+                                <td align="right" valign="middle">
+                                    <span style="display: inline-block; background-color: #E6F2EC; color: #0A4E40; padding: 5px 14px; border-radius: 20px; font-size: 12px; font-weight: 700; white-space: nowrap;">Health summary</span>
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+
+                <tr>
+                    <td class="mz-body" style="padding: 30px;">
+                        <p style="margin: 0 0 4px; font-size: 13px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: #0E6B57;" th:text="${r.monthLabel()}">November 2026</p>
+                        <h1 style="margin: 0 0 14px; font-size: 22px; font-weight: 800; color: #17302A;" th:text="${r.person()} + '’s health summary'">Asha’s health summary</h1>
+                        <p style="margin: 0 0 20px; font-size: 15px; color: #5B716A;">Hi <span th:text="${firstName}">there</span>, here’s how last month went.</p>
+
+                        <!-- Doses, in three numbers -->
+                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-bottom: 22px;" th:if="${r.percent() != null}">
+                            <tr>
+                                <td class="mz-stat" width="34%" style="padding: 0 6px 0 0;">
+                                    <div style="background: #E6F2EC; border-radius: 10px; padding: 14px 16px;">
+                                        <div style="font-size: 12px; font-weight: 700; color: #0A4E40; text-transform: uppercase; letter-spacing: .05em;">Doses taken</div>
+                                        <div style="font-size: 26px; font-weight: 800; color: #0E6B57;" th:text="${r.percent()} + '%'">92%</div>
+                                        <div style="font-size: 12px; color: #0A4E40;" th:text="${r.verdict()}">Excellent</div>
+                                    </div>
+                                </td>
+                                <td class="mz-stat" width="33%" style="padding: 0 3px;">
+                                    <div style="background: #F6F9F7; border: 1px solid #D3E3DB; border-radius: 10px; padding: 13px 15px;">
+                                        <div style="font-size: 12px; font-weight: 700; color: #5B716A; text-transform: uppercase; letter-spacing: .05em;">Taken</div>
+                                        <div style="font-size: 22px; font-weight: 800; color: #17302A;" th:text="${r.taken()} + ' of ' + ${r.total()}">55 of 60</div>
+                                    </div>
+                                </td>
+                                <td class="mz-stat" width="33%" style="padding: 0 0 0 6px;">
+                                    <div style="background: #F6F9F7; border: 1px solid #D3E3DB; border-radius: 10px; padding: 13px 15px;">
+                                        <div style="font-size: 12px; font-weight: 700; color: #5B716A; text-transform: uppercase; letter-spacing: .05em;">Skipped · missed</div>
+                                        <div style="font-size: 22px; font-weight: 800; color: #17302A;" th:text="${r.skipped()} + ' · ' + ${r.missed()}">2 · 3</div>
+                                    </div>
+                                </td>
+                            </tr>
+                        </table>
+
+                        <!-- Supply running low -->
+                        <div th:if="${!r.lowSupply().isEmpty()}" style="background: #FDF1DE; border: 1px solid #F3CF96; border-radius: 10px; padding: 12px 16px; margin-bottom: 22px; font-size: 14px; color: #6B4100;">
+                            <strong>Running low:</strong> <span th:text="${#strings.listJoin(r.lowSupply(), ', ')}">Metformin</span>. Reorder soon so the course isn’t interrupted.
+                        </div>
+
+                        <!-- Each medicine -->
+                        <th:block th:if="${!r.medicines().isEmpty()}">
+                            <h2 style="margin: 0 0 10px; font-size: 16px; font-weight: 700; color: #17302A;">Medicines</h2>
+                            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="border: 1px solid #D3E3DB; border-radius: 10px; border-collapse: separate; margin-bottom: 24px;">
+                                <tr th:each="m, st : ${r.medicines()}">
+                                    <td th:style="${st.first} ? 'padding: 12px 16px;' : 'padding: 12px 16px; border-top: 1px solid #D3E3DB;'">
+                                        <div style="font-size: 15px; font-weight: 700; color: #17302A;" th:text="${m.name()}">Metformin</div>
+                                        <div style="font-size: 13px; color: #5B716A;" th:text="${m.dose()} + ' · ' + ${m.schedule()}">1 tablet · Every day</div>
+                                        <div th:if="${m.supply() != null}" th:style="${m.runningLow()} ? 'font-size: 13px; color: #9A5B00; font-weight: 600;' : 'font-size: 13px; color: #5B716A;'" th:text="${m.supply()}">20 days left</div>
+                                    </td>
+                                    <td align="right" valign="middle" th:style="${st.first} ? 'padding: 12px 16px; white-space: nowrap;' : 'padding: 12px 16px; white-space: nowrap; border-top: 1px solid #D3E3DB;'">
+                                        <th:block th:if="${m.percent() != null}">
+                                            <div style="font-size: 18px; font-weight: 800; color: #0E6B57;" th:text="${m.percent()} + '%'">95%</div>
+                                            <div style="font-size: 12px; color: #5B716A;" th:text="${m.taken()} + ' of ' + ${m.total()} + ' taken'">28 of 30 taken</div>
+                                        </th:block>
+                                        <div th:if="${m.percent() == null}" style="font-size: 12px; color: #5B716A;">No doses due</div>
+                                    </td>
+                                </tr>
+                            </table>
+                        </th:block>
+
+                        <!-- Ordered for them -->
+                        <th:block th:if="${!r.bought().isEmpty()}">
+                            <h2 style="margin: 0 0 10px; font-size: 16px; font-weight: 700; color: #17302A;" th:text="'Ordered for ' + ${r.person()}">Ordered</h2>
+                            <table role="presentation" width="100%" cellspacing="0" cellpadding="0" style="margin-bottom: 24px; font-size: 14px;">
+                                <tr th:each="b : ${r.bought()}">
+                                    <td style="padding: 7px 0; border-bottom: 1px solid #E6EEEA; color: #5B716A; white-space: nowrap; width: 70px;" th:text="${b.date()}">3 Nov</td>
+                                    <td style="padding: 7px 8px; border-bottom: 1px solid #E6EEEA; color: #17302A;" th:text="${b.name()} + ' × ' + ${b.packs()}">Metformin × 2</td>
+                                    <td align="right" style="padding: 7px 0; border-bottom: 1px solid #E6EEEA; color: #17302A; white-space: nowrap;" th:text="'₹' + ${#numbers.formatDecimal(b.amount(), 1, 'COMMA', 2, 'POINT')}">₹120.00</td>
+                                </tr>
+                                <tr>
+                                    <td colspan="2" style="padding: 9px 0; font-weight: 700;">Total</td>
+                                    <td align="right" style="padding: 9px 0; font-weight: 800;" th:text="'₹' + ${#numbers.formatDecimal(r.spent(), 1, 'COMMA', 2, 'POINT')}">₹240.00</td>
+                                </tr>
+                            </table>
+                        </th:block>
+
+                        <p th:if="${r.isEmpty()}" style="margin: 0 0 24px; padding: 16px; background: #F6F9F7; border-radius: 10px; font-size: 14px; color: #5B716A;"
+                           th:text="'Nothing was recorded for ' + ${r.person()} + ' in ' + ${r.monthLabel()} + ': no dose reminders and no orders.'">Nothing recorded.</p>
+
+                        <table role="presentation" width="100%" cellspacing="0" cellpadding="0">
+                            <tr>
+                                <td align="center">
+                                    <a th:href="${plansUrl}" target="_blank" class="mz-btn" style="display: inline-block; background-color: #0E6B57; color: #ffffff; text-decoration: none; font-size: 14px; font-weight: 700; padding: 12px 28px; border-radius: 8px;">Open My medicines &rarr;</a>
+                                </td>
+                            </tr>
+                        </table>
+                    </td>
+                </tr>
+
+                <tr>
+                    <td class="mz-footer" style="background-color: #F6F9F7; border-top: 1px solid #D3E3DB; padding: 20px 30px; text-align: center; font-size: 12px; color: #5B716A;">
+                        <p style="margin: 0 0 10px;">You get this because the monthly health summary is on in your account.<br>
+                            <a th:href="${settingsUrl}" target="_blank" style="display: inline-block; background-color: #ffffff; color: #0E6B57; text-decoration: none; font-size: 12px; font-weight: 700; padding: 6px 14px; border-radius: 6px; border: 1px solid #0E6B57; margin-top: 6px;">Change or turn off</a></p>
+                        <p style="margin: 0; color: #7B908A;">This summary is for your information and isn’t medical advice. Talk to your doctor before changing any medicine.</p>
+                    </td>
+                </tr>
+            </table>
+        </td>
+    </tr>
+</table>
+</body>
+</html>

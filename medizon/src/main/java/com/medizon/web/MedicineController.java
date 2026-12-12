@@ -1,5 +1,7 @@
 package com.medizon.web;
 
+import tools.jackson.databind.ObjectMapper;
+import tools.jackson.databind.json.JsonMapper;
 import com.medizon.domain.Medicine;
 import com.medizon.dto.Product;
 import com.medizon.service.*;
@@ -10,6 +12,9 @@ import org.springframework.ui.Model;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
+
+import java.util.LinkedHashMap;
+import java.util.Map;
 
 /**
  * The shop. Shoppers see what the stores delivering to their location sell, priced by the nearest store that has it;
@@ -26,6 +31,7 @@ public class MedicineController {
     private final MedicationPlanService planService;
     private final ReturnSettingsService returnSettings;
     private final SubstituteService substitutes;
+    private final PriceHistoryService priceHistory;
 
     @GetMapping("/medicines")
     public String list(@RequestParam(defaultValue = "") String q,
@@ -58,4 +64,40 @@ public class MedicineController {
                 .ifPresent(memberId -> model.addAttribute("reminderMemberId", memberId));
         return "medicines/detail";
     }
+
+    /** The price over the last year, as the shopper's store charges it: chart, monthly view and every change. */
+    @GetMapping("/medicines/{id}/price-history")
+    public String priceHistory(@PathVariable Long id, Model model, HttpServletRequest request) {
+        Medicine m = medicineService.get(id);
+        if (!m.isActive()) throw new BusinessException(m.getName() + " is no longer sold.");
+        Product p = catalog.product(m, deliveryLocations.pincode(request));
+        PriceHistoryService.History h = priceHistory.history(p);
+        model.addAttribute("m", p);
+        model.addAttribute("h", h);
+        model.addAttribute("chartJson", chartJson(h));
+        return "medicines/price-history";
+    }
+
+    /** What price-history.js draws: the steps, and each month's low, high and average. */
+    private static String chartJson(PriceHistoryService.History h) {
+        Map<String, Object> data = new LinkedHashMap<>();
+        data.put("from", h.from().toString());
+        data.put("to", h.to().toString());
+        data.put("trackedSince", h.trackedSince().toString());
+        data.put("current", h.current());
+        data.put("steps", h.steps().stream().map(s -> Map.of("t", s.at().withNano(0).toString(), "p", s.price())).toList());
+        data.put("months", h.months().stream().map(mo -> {
+            Map<String, Object> row = new LinkedHashMap<>();
+            row.put("label", mo.label());
+            row.put("tracked", mo.tracked());
+            row.put("low", mo.low());
+            row.put("high", mo.high());
+            row.put("avg", mo.average());
+            row.put("changes", mo.changes());
+            return row;
+        }).toList());
+        return JSON.writeValueAsString(data);
+    }
+
+    private static final ObjectMapper JSON = JsonMapper.builder().build();
 }

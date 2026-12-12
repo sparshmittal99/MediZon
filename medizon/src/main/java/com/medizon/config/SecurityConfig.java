@@ -191,7 +191,7 @@ public class SecurityConfig {
                 // The assistant API is open to both roles; each role gets its own actions in AssistantTools.
                 .requestMatchers("/cart/**", "/api/cart/**", "/api/orders/**", "/api/checkout/**", "/checkout", "/checkout/**", "/wallet", "/orders/**", "/plans/**",
                         "/prescriptions/**", "/support", "/support/**", "/members/**", "/addresses/**", "/billing-address/**", "/notifications/settings", "/notifications/devices/**",
-                        "/stock-alerts/**", "/api/stock-alerts/**").hasRole("CUSTOMER")
+                        "/stock-alerts/**", "/api/stock-alerts/**", "/health-summary", "/health-summary/**").hasRole("CUSTOMER")
                 .anyRequest().authenticated())
             // sendBeacon can't send the CSRF header (telemetry); the app's sync sends a bearer token and no cookies;
             // Razorpay's webhook is signed instead

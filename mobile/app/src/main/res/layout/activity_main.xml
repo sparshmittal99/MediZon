@@ -110,4 +110,61 @@
             android:textColor="@color/mz_white"
             android:textSize="30sp" />
     </FrameLayout>
+
+    <!-- App lock (AppLock): covers everything until the phone's fingerprint / screen lock says it's the owner -->
+    <LinearLayout
+        android:id="@+id/lockView"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/mz_header"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:padding="32dp"
+        android:visibility="gone">
+
+        <ImageView
+            android:layout_width="72dp"
+            android:layout_height="72dp"
+            android:contentDescription="@null"
+            android:src="@drawable/ic_mark" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="28dp"
+            android:fontFamily="@font/figtree_extrabold"
+            android:gravity="center"
+            android:letterSpacing="-0.02"
+            android:text="@string/lock_title"
+            android:textColor="@color/mz_white"
+            android:textSize="22sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:maxWidth="300dp"
+            android:text="@string/lock_body"
+            android:textColor="@color/mz_white_80"
+            android:textSize="15sp" />
+
+        <Button
+            android:id="@+id/unlockButton"
+            android:layout_width="wrap_content"
+            android:layout_height="48dp"
+            android:layout_marginTop="32dp"
+            android:background="@drawable/btn_white_filled"
+            android:fontFamily="@font/figtree_semibold"
+            android:minWidth="160dp"
+            android:paddingStart="28dp"
+            android:paddingEnd="28dp"
+            android:stateListAnimator="@null"
+            android:text="@string/unlock"
+            android:textAllCaps="false"
+            android:textColor="@color/mz_header"
+            android:textSize="16sp" />
+    </LinearLayout>
 </FrameLayout>

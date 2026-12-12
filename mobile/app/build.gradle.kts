@@ -26,8 +26,8 @@ android {
         applicationId = "in.medizon.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 3
-        versionName = "1.2"
+        versionCode = 4
+        versionName = "1.3"
         // The site the app shows. Links to it (in emails, etc.) open the app: see the App Links filter in the manifest
         val siteHost = "medizon.me"
         buildConfigField("String", "BASE_URL", "\"https://$siteHost\"")
@@ -76,6 +76,7 @@ android {
 dependencies {
     implementation("androidx.core:core-ktx:1.13.1")
     implementation("androidx.appcompat:appcompat:1.7.0")
+    implementation("androidx.biometric:biometric:1.1.0")
     implementation("androidx.activity:activity-ktx:1.9.2")
     // The upload bottom sheet (BottomSheetDialog)
     implementation("com.google.android.material:material:1.12.0")

@@ -147,6 +147,7 @@
                         <li sec:authorize="hasRole('CUSTOMER')"><a class="dropdown-item" th:href="@{/addresses}"><i class="bi bi-geo-alt me-2"></i>Saved addresses</a></li>
                         <li sec:authorize="hasRole('CUSTOMER')"><a class="dropdown-item" th:href="@{/billing-address}"><i class="bi bi-receipt me-2"></i>Billing address</a></li>
                         <li sec:authorize="hasRole('CUSTOMER')"><a class="dropdown-item" th:href="@{/members}"><i class="bi bi-people me-2"></i>Family members</a></li>
+                        <li sec:authorize="hasRole('CUSTOMER')"><a class="dropdown-item" th:href="@{/health-summary}"><i class="bi bi-envelope-paper-heart me-2"></i>Monthly health summary</a></li>
                         <li sec:authorize="hasRole('CUSTOMER')"><a class="dropdown-item" th:href="@{/prescriptions}"><i class="bi bi-file-earmark-medical me-2"></i>Prescriptions</a></li>
                         <li><a class="dropdown-item" th:href="@{/notifications}"><i class="bi bi-bell me-2"></i>Notifications</a></li>
                         <li sec:authorize="hasRole('CUSTOMER')"><a class="dropdown-item" th:href="@{/notifications/settings}"><i class="bi bi-sliders me-2"></i>Alerts on this device</a></li>
@@ -710,6 +711,7 @@
                 <a th:href="@{/support}"><i class="bi bi-headset"></i>Help &amp; support</a>
                 <a th:href="@{/prescriptions}"><i class="bi bi-file-earmark-medical"></i>Prescriptions</a>
                 <a th:href="@{/members}"><i class="bi bi-people"></i>Family members</a>
+                <a th:href="@{/health-summary}"><i class="bi bi-envelope-paper-heart"></i>Monthly health summary</a>
                 <a th:href="@{/notifications}"><i class="bi bi-bell"></i>Notifications</a>
             </section>
             <section class="mz-menu-group">

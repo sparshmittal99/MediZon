@@ -31,6 +31,10 @@ public interface PrescriptionRepository extends JpaRepository<Prescription, Long
     List<Prescription> findByUserAndStatusOrderByReviewedAtDesc(User user, PrescriptionStatus status);
     Optional<Prescription> findByIdAndUser(Long id, User user);
     List<Prescription> findByStatusOrderByUploadedAtAsc(PrescriptionStatus status);
+
+    /** Approved ones, still shown to their owner, whose last valid day falls in this range (expiry reminders). */
+    List<Prescription> findByStatusAndRemovedFalseAndValidUntilBetween(PrescriptionStatus status, java.time.LocalDate from,
+                                                                       java.time.LocalDate to);
     List<Prescription> findTop30ByStatusInOrderByReviewedAtDesc(Collection<PrescriptionStatus> statuses);
     long countByStatus(PrescriptionStatus status);
 

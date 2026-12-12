@@ -57,6 +57,14 @@ public interface OrderRepository extends JpaRepository<Order, Long>, JpaSpecific
             from CustomerOrder o where o.couponCode is not null and o.status <> :cancelled group by upper(o.couponCode)""")
     List<Object[]> promoTotals(@Param("cancelled") OrderStatus cancelled);
     List<Order> findByUser(User user);
+
+    /** Order lines bought for this member in a period, cancelled orders left out (the monthly health summary). */
+    @Query("""
+            select i from OrderItem i join i.members mem where mem = :member and i.order.status <> :cancelled
+              and i.order.createdAt >= :from and i.order.createdAt < :to order by i.order.createdAt, i.id""")
+    List<com.medizon.domain.OrderItem> itemsForMember(@Param("member") com.medizon.domain.Member member,
+                                                      @Param("cancelled") OrderStatus cancelled,
+                                                      @Param("from") LocalDateTime from, @Param("to") LocalDateTime to);
     long countBySource(OrderSource source);
     long countByCreatedAtAfter(LocalDateTime since);
     List<Order> findByCreatedAtGreaterThanEqualAndCreatedAtLessThanOrderByCreatedAtAsc(LocalDateTime from, LocalDateTime to);

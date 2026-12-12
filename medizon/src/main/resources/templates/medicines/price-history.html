@@ -1,0 +1,120 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Price history · ' + ${m.name})}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<!-- A product's price over the last year (PriceHistoryService), drawn by price-history.js -->
+<main class="container mz-page mz-w-page mz-ph">
+    <a class="mz-ph-back" th:href="@{/medicines/{id}(id=${m.id})}"><i class="bi bi-arrow-left" aria-hidden="true"></i>Back to product</a>
+
+    <header class="mz-ph-head">
+        <span class="mz-ph-thumb" aria-hidden="true">
+            <img th:if="${m.imageUrl}" th:src="@{${m.imageUrl}}" alt="">
+            <i th:unless="${m.imageUrl}" class="bi" th:classappend="${m.icon}"></i>
+        </span>
+        <div class="min-w-0">
+            <p class="mz-ph-kicker"><i class="bi bi-graph-up-arrow" aria-hidden="true"></i>Price history</p>
+            <h1 class="mz-ph-title" th:text="${m.name}">Name</h1>
+            <p class="mz-ph-sub" th:text="'Pack of ' + ${m.packLabel} + (${m.storeName != null and !m.prescriptionRequired} ? ' · ' + ${m.storeName} : '')">Pack</p>
+        </div>
+    </header>
+
+    <!-- Today against the year -->
+    <section class="mz-ph-stats" aria-label="Price summary">
+        <div class="mz-ph-stat is-now">
+            <span class="mz-ph-stat-k">Today</span>
+            <span class="mz-ph-stat-v" th:text="'₹' + ${#numbers.formatDecimal(h.current(), 1, 'COMMA', 2, 'POINT')}">₹0</span>
+            <span class="mz-ph-badge" th:if="${h.atLowest}"><i class="bi bi-arrow-down" aria-hidden="true"></i>Lowest this year</span>
+            <span class="mz-ph-stat-n" th:if="${!h.atLowest and m.discountPercent > 0}" th:text="${m.discountPercent} + '% below MRP'"></span>
+        </div>
+        <div class="mz-ph-stat">
+            <span class="mz-ph-stat-k">Lowest</span>
+            <span class="mz-ph-stat-v" th:text="'₹' + ${#numbers.formatDecimal(h.lowest(), 1, 'COMMA', 2, 'POINT')}">₹0</span>
+            <span class="mz-ph-stat-n" th:text="${#temporals.format(h.lowestOn(), 'd MMM yyyy')}"></span>
+        </div>
+        <div class="mz-ph-stat">
+            <span class="mz-ph-stat-k">Highest</span>
+            <span class="mz-ph-stat-v" th:text="'₹' + ${#numbers.formatDecimal(h.highest(), 1, 'COMMA', 2, 'POINT')}">₹0</span>
+            <span class="mz-ph-stat-n" th:text="${#temporals.format(h.highestOn(), 'd MMM yyyy')}"></span>
+        </div>
+        <div class="mz-ph-stat">
+            <span class="mz-ph-stat-k">Average</span>
+            <span class="mz-ph-stat-v" th:text="'₹' + ${#numbers.formatDecimal(h.average(), 1, 'COMMA', 2, 'POINT')}">₹0</span>
+            <span class="mz-ph-stat-n" th:text="${h.partial} ? 'Since ' + ${h.trackedSinceText} : 'Last 12 months'"></span>
+        </div>
+    </section>
+
+    <!-- The chart: the price as a line over the year, or each month's range and average as bars -->
+    <section class="mz-ph-card" aria-labelledby="mzPhChartTitle">
+        <div class="mz-ph-card-head">
+            <h2 class="mz-ph-card-title" id="mzPhChartTitle">Last 12 months</h2>
+            <div class="mz-ph-seg" role="tablist" aria-label="Chart view">
+                <button type="button" role="tab" aria-selected="true" data-mz-ph-view="line"><i class="bi bi-graph-up" aria-hidden="true"></i>Trend</button>
+                <button type="button" role="tab" aria-selected="false" data-mz-ph-view="bars"><i class="bi bi-bar-chart" aria-hidden="true"></i>Monthly</button>
+            </div>
+        </div>
+        <div class="mz-ph-chart" data-mz-ph-chart th:attr="data-mz-ph=${chartJson}"
+             role="img" th:aria-label="'Price of ' + ${m.name} + ' over the last 12 months'">
+            <noscript><p class="small text-muted p-3 mb-0">Turn on JavaScript to see the chart. The table below has the same figures.</p></noscript>
+        </div>
+        <div class="mz-ph-tip" data-mz-ph-tip hidden></div>
+        <p class="mz-ph-note">
+            <i class="bi bi-info-circle" aria-hidden="true"></i>
+            <span th:if="${h.partial}" th:text="'MediZon started tracking this price on ' + ${h.trackedSinceText} + '. The chart fills in as time goes on.'"></span>
+            <span th:unless="${h.partial}">Prices include all taxes. Tap or hover over the chart to see the price on any day.</span>
+        </p>
+
+        <details class="mz-ph-table">
+            <summary>Show monthly figures as a table</summary>
+            <div class="table-responsive">
+                <table class="table table-sm align-middle mb-0">
+                    <thead><tr><th scope="col">Month</th><th scope="col" class="text-end">Lowest</th><th scope="col" class="text-end">Highest</th>
+                        <th scope="col" class="text-end">Average</th><th scope="col" class="text-end">Changes</th></tr></thead>
+                    <tbody>
+                    <tr th:each="mo : ${h.months()}" th:if="${mo.tracked()}">
+                        <th scope="row" th:text="${#temporals.format(mo.month().atDay(1), 'MMM yyyy')}">Jan 2026</th>
+                        <td class="text-end" th:text="'₹' + ${#numbers.formatDecimal(mo.low(), 1, 'COMMA', 2, 'POINT')}"></td>
+                        <td class="text-end" th:text="'₹' + ${#numbers.formatDecimal(mo.high(), 1, 'COMMA', 2, 'POINT')}"></td>
+                        <td class="text-end" th:text="'₹' + ${#numbers.formatDecimal(mo.average(), 1, 'COMMA', 2, 'POINT')}"></td>
+                        <td class="text-end" th:text="${mo.changes()}"></td>
+                    </tr>
+                    </tbody>
+                </table>
+            </div>
+        </details>
+    </section>
+
+    <!-- Every change in the year, newest first -->
+    <section class="mz-ph-card" aria-labelledby="mzPhChangesTitle">
+        <div class="mz-ph-card-head">
+            <h2 class="mz-ph-card-title" id="mzPhChangesTitle">Price changes</h2>
+            <span class="mz-ph-count" th:text="${#lists.size(h.changes())} + (${#lists.size(h.changes()) == 1} ? ' change' : ' changes')"></span>
+        </div>
+        <p class="mz-ph-empty" th:unless="${h.hasChanges()}">
+            <i class="bi bi-check2-circle" aria-hidden="true"></i>
+            <span th:text="'The price has stayed at ₹' + ${#numbers.formatDecimal(h.current(), 1, 'COMMA', 2, 'POINT')} + (${h.partial} ? ' since ' + ${h.trackedSinceText} : ' all year') + '.'"></span>
+        </p>
+        <ol class="mz-ph-changes" th:if="${h.hasChanges()}">
+            <li th:each="c : ${h.changes()}" th:classappend="${c.drop} ? 'is-down' : 'is-up'">
+                <span class="mz-ph-ch-ico" aria-hidden="true"><i class="bi" th:classappend="${c.drop} ? 'bi-arrow-down-right' : 'bi-arrow-up-right'"></i></span>
+                <div class="mz-ph-ch-main">
+                    <span class="mz-ph-ch-date" th:text="${#temporals.format(c.at(), 'EEE, d MMM yyyy')}">Mon, 3 Feb 2026</span>
+                    <span class="mz-ph-ch-prices">
+                        <s th:text="'₹' + ${#numbers.formatDecimal(c.from(), 1, 'COMMA', 2, 'POINT')}">₹0</s>
+                        <i class="bi bi-arrow-right" aria-hidden="true"></i>
+                        <strong th:text="'₹' + ${#numbers.formatDecimal(c.to(), 1, 'COMMA', 2, 'POINT')}">₹0</strong>
+                    </span>
+                </div>
+                <span class="mz-ph-ch-pill" th:text="(${c.drop} ? 'Down ' : 'Up ') + ${#numbers.formatDecimal(c.percent.abs(), 1, 1, 'POINT')} + '%'">-5%</span>
+            </li>
+        </ol>
+    </section>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script th:src="@{/js/price-history.js}"></script>
+</body>
+</html>

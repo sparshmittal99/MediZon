@@ -1,0 +1,94 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Monthly health summary')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<!-- The monthly health summary email (HealthSummaryController); health-summary.js saves the switch as soon as it's flipped -->
+<main class="container mz-page mz-w-form mz-hs">
+    <h1 class="mz-page-title mb-1">Monthly health summary</h1>
+    <p class="text-muted mb-4">A short report by email, once a month, for the people you look after.</p>
+
+    <form th:action="@{/health-summary}" method="post" data-mz-hs-form>
+        <section class="mz-set-group" aria-labelledby="hsEmail">
+            <h2 class="mz-set-title" id="hsEmail">Email</h2>
+            <div class="mz-set-list">
+                <div class="mz-set-row mz-hs-main">
+                    <span class="mz-set-ico" aria-hidden="true"><i class="bi bi-envelope-paper-heart"></i></span>
+                    <span class="mz-set-text">
+                        <label class="mz-set-label" for="hsOn">Monthly health summary email</label>
+                        <span class="mz-set-hint" th:if="${s.enabled and nextSend != null}" th:text="'Next email: ' + ${nextSend}">Next email</span>
+                        <span class="mz-set-hint" th:unless="${s.enabled}">Off</span>
+                    </span>
+                    <label class="mz-toggle">
+                        <input type="checkbox" id="hsOn" name="enabled" value="true" role="switch" th:checked="${s.enabled}" data-mz-hs-toggle>
+                        <span class="mz-toggle-track" aria-hidden="true"><span class="mz-toggle-knob"></span></span>
+                    </label>
+                </div>
+                <p class="mz-hs-detail">
+                    Each month, on the day and at the time you choose, we email a separate report for every person you pick
+                    below: the doses they took, skipped and missed last month for each medicine, how many days each medicine
+                    at home will last, and what was ordered for them with the amount spent. Reports go to your account email.
+                    A person with nothing to report that month is left out.
+                </p>
+            </div>
+        </section>
+
+        <fieldset class="mz-set-group mz-hs-options" th:classappend="${!s.enabled} ? 'is-off'">
+            <legend class="mz-set-title">When to send</legend>
+            <div class="mz-set-list">
+                <div class="mz-set-row mz-set-row-stack">
+                    <span class="mz-set-ico" aria-hidden="true"><i class="bi bi-calendar3"></i></span>
+                    <span class="mz-set-text">
+                        <label class="mz-set-label" for="hsDay">Day of the month</label>
+                        <span class="mz-set-hint">1st to 28th, so every month has it</span>
+                    </span>
+                    <select id="hsDay" name="day" class="form-select mz-set-select mz-hs-select">
+                        <option th:each="d : ${days}" th:value="${d}" th:selected="${d == s.dayOfMonth}"
+                                th:text="${d} + (${d == 1 or d == 21} ? 'st' : (${d == 2 or d == 22} ? 'nd' : (${d == 3 or d == 23} ? 'rd' : 'th'))) + ' of every month'">1st</option>
+                    </select>
+                </div>
+                <div class="mz-set-row mz-set-row-stack">
+                    <span class="mz-set-ico" aria-hidden="true"><i class="bi bi-clock"></i></span>
+                    <span class="mz-set-text">
+                        <label class="mz-set-label" for="hsTime">Time</label>
+                        <span class="mz-set-hint">India time</span>
+                    </span>
+                    <input id="hsTime" name="time" type="time" class="form-control mz-set-select mz-hs-select" step="300" required
+                           th:value="${#temporals.format(s.sendTime, 'HH:mm')}">
+                </div>
+            </div>
+        </fieldset>
+
+        <fieldset class="mz-set-group mz-hs-options" th:classappend="${!s.enabled} ? 'is-off'">
+            <legend class="mz-set-title">Who it's for</legend>
+            <div class="mz-set-list mz-hs-people">
+                <p class="mz-hs-detail mt-0">One report per person, each in its own email.</p>
+                <div class="mz-hs-chips">
+                    <label class="mz-hs-chip" th:each="p : ${people}">
+                        <input type="checkbox" name="members" th:value="${p.id}" th:checked="${s.memberIds.contains(p.id)}">
+                        <span class="mz-hs-chip-in">
+                            <span class="mz-hs-avatar" aria-hidden="true" th:text="${p.initial}">A</span>
+                            <span th:text="${p.self} ? ${p.name} + ' (you)' : ${p.name}">Name</span>
+                            <i class="bi bi-check-lg mz-hs-tick" aria-hidden="true"></i>
+                        </span>
+                    </label>
+                </div>
+                <a class="mz-hs-add" th:href="@{/members}"><i class="bi bi-plus-circle" aria-hidden="true"></i>Add a family member</a>
+            </div>
+        </fieldset>
+
+        <div class="mz-hs-actions">
+            <button type="submit" class="btn btn-primary"><i class="bi bi-check2 me-1" aria-hidden="true"></i>Save changes</button>
+            <button type="submit" class="btn btn-outline-primary" th:formaction="@{/health-summary/sample}" formnovalidate>
+                <i class="bi bi-send me-1" aria-hidden="true"></i>Email me last month's report now</button>
+        </div>
+    </form>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script th:src="@{/js/health-summary.js}"></script>
+</body>
+</html>

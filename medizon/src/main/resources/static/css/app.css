@@ -272,3 +272,13 @@ html[data-theme="dark"] .mz-coupon-all:active { background: #1D2A26; }
    they're website-only. What came after them moves up into their place. */
 .mz-back-link { display: none !important; }
 .mz-back-link + :not(.row) { margin-top: 0 !important; }   /* a .row keeps its own (negative) gutter margin */
+
+/* Price history: a round white chip with the trend arrow at the end of the price row, lifted like a floating button */
+.mz-ph-btn { width: 2.5rem; height: 2.5rem; padding: 0; justify-content: center; border-color: transparent;
+    box-shadow: 0 3px 12px rgba(23, 48, 42, .16), 0 0 0 1px rgba(23, 48, 42, .04); }
+.mz-ph-btn span { display: none; }
+.mz-ph-btn i { width: 1.8rem; height: 1.8rem; font-size: 1rem; }
+.mz-ph-btn:active { transform: scale(.94); }
+/* Its page: cards edge to edge with the app's rounded look */
+.mz-ph-card, .mz-ph-stat { border-color: transparent; box-shadow: 0 1px 3px rgba(23, 48, 42, .06); }
+html[data-theme="dark"] .mz-ph-btn { box-shadow: 0 3px 12px rgba(0, 0, 0, .45); }
