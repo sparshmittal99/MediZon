@@ -3,6 +3,7 @@ package com.medizon.web;
 import com.medizon.service.AppReleaseService;
 import com.medizon.service.AppReleaseService.Release;
 import com.medizon.service.BusinessException;
+import com.medizon.service.QrCodes;
 import jakarta.servlet.http.HttpServletRequest;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.FileSystemResource;
@@ -21,12 +22,14 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseBody;
 import org.springframework.web.servlet.mvc.support.RedirectAttributes;
+import org.springframework.web.servlet.support.ServletUriComponentsBuilder;
 
 import java.io.IOException;
 import java.nio.file.Path;
 import java.time.Duration;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Android app updates (AppReleaseService): the admin page that publishes an APK, the check the app makes, and the APK
@@ -40,6 +43,7 @@ public class AppReleaseController {
 
     private final AppReleaseService releases;
     private final AppUpdateNotifier notifier;
+    private final Map<String, String> qrCache = new ConcurrentHashMap<>();
 
     // ------------------------------------------------------------------ admin (/admin/** is admin-only)
 
@@ -117,6 +121,22 @@ public class AppReleaseController {
                 .map(r -> ResponseEntity.status(HttpStatus.FOUND).header(HttpHeaders.LOCATION, r.url())
                         .cacheControl(CacheControl.noStore()).<Void>build())
                 .orElseGet(() -> ResponseEntity.notFound().build());
+    }
+
+    /**
+     * A QR code of the download link, for the "Get the app" banner on a computer: scan it with the phone. Drawn here
+     * (QrCodes), so no other site sees the visitor.
+     */
+    @GetMapping(AppReleaseService.DOWNLOAD_PATH + "qr.svg")
+    public ResponseEntity<String> qr() {
+        if (releases.latest().isEmpty()) return ResponseEntity.notFound().build();
+        String link = ServletUriComponentsBuilder.fromCurrentContextPath().path(AppReleaseService.DOWNLOAD_PATH + "latest.apk").toUriString();
+        String svg = qrCache.computeIfAbsent(link, l -> {
+            if (qrCache.size() > 8) qrCache.clear();   // one or two hosts in practice; never let odd Host headers pile up
+            return QrCodes.svg(l, "QR code to download the MediZon Android app");
+        });
+        return ResponseEntity.ok().contentType(MediaType.valueOf("image/svg+xml"))
+                .cacheControl(CacheControl.maxAge(Duration.ofDays(1)).cachePrivate()).body(svg);
     }
 
     /** One version's APK. Each file name holds its version, so it never changes and can be cached. */

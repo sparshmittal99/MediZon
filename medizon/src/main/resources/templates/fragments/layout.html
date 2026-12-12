@@ -547,6 +547,16 @@
                         <i class="bi bi-geo-alt" aria-hidden="true"></i><span th:text="${seller.address}"></span>
                     </li>
                 </ul>
+                <!-- The Android app (web only) -->
+                <div class="mz-footer-app" th:if="${inApp != true and androidApp != null}">
+                    <a class="mz-store-badge" th:href="@{/app/android/latest.apk}" download
+                       th:title="'Download MediZon ' + ${androidApp.versionName()} + ' for Android (' + ${androidApp.sizeText()} + ')'">
+                        <i class="bi bi-android2" aria-hidden="true"></i>
+                        <span><small>Get the app for</small><strong>Android</strong></span>
+                        <i class="bi bi-download mz-store-badge-dl" aria-hidden="true"></i>
+                    </a>
+                    <span class="mz-footer-app-meta" th:text="'Version ' + ${androidApp.versionName()} + ' · ' + ${androidApp.sizeText()}">Version 2.0 · 6.4 MB</span>
+                </div>
             </div>
 
             <!-- Customers and visitors -->
@@ -862,6 +872,44 @@
             </button>
         </div>
         <script th:src="@{/js/assistant.js}"></script>
+    </th:block>
+    <!-- "Get the app": shown once per browser, on the web only (get-app.js). A sheet on phones, a corner card with a QR code on computers. -->
+    <th:block th:if="${inApp != true and androidApp != null}">
+        <div class="mz-getapp" id="mzGetApp" role="dialog" aria-labelledby="mzGetAppTitle" aria-describedby="mzGetAppText" hidden
+             sec:authorize="!hasRole('STAFF')">
+            <div class="mz-getapp-shade" data-mz-getapp-close></div>
+            <section class="mz-getapp-card">
+                <button type="button" class="mz-getapp-x" data-mz-getapp-close aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
+                <div class="mz-getapp-grab" aria-hidden="true"></div>
+                <div class="mz-getapp-top">
+                    <span class="mz-getapp-icon" aria-hidden="true"><i class="bi bi-capsule"></i></span>
+                    <div>
+                        <span class="mz-getapp-kicker"><i class="bi bi-android2" aria-hidden="true"></i> Android app</span>
+                        <h2 class="mz-getapp-title" id="mzGetAppTitle">MediZon is better in the app</h2>
+                    </div>
+                </div>
+                <p class="mz-getapp-text" id="mzGetAppText">Dose reminders that ring like an alarm, refills before you run out, and live order updates.</p>
+                <ul class="mz-getapp-perks">
+                    <li><i class="bi bi-alarm" aria-hidden="true"></i>Dose alarms</li>
+                    <li><i class="bi bi-fingerprint" aria-hidden="true"></i>App lock</li>
+                    <li><i class="bi bi-lightning-charge" aria-hidden="true"></i>Faster</li>
+                </ul>
+                <div class="mz-getapp-body">
+                    <div class="mz-getapp-actions">
+                        <a class="mz-getapp-go" th:href="@{/app/android/latest.apk}" download data-mz-getapp-download>
+                            <i class="bi bi-download" aria-hidden="true"></i>Download the app
+                        </a>
+                        <button type="button" class="mz-getapp-later" data-mz-getapp-close>Not now</button>
+                        <span class="mz-getapp-meta" th:text="'Version ' + ${androidApp.versionName()} + ' · ' + ${androidApp.sizeText()} + ' · Free'">Version 2.0 · 6.4 MB · Free</span>
+                    </div>
+                    <figure class="mz-getapp-qr">
+                        <img alt="QR code to download the MediZon Android app" width="112" height="112" th:attr="data-src=@{/app/android/qr.svg}">
+                        <figcaption>Scan with your Android phone</figcaption>
+                    </figure>
+                </div>
+            </section>
+        </div>
+        <script th:src="@{/js/get-app.js}" sec:authorize="!hasRole('STAFF')"></script>
     </th:block>
     <script th:if="${inApp == true}" th:src="@{/js/app.js}"></script>
 </th:block>

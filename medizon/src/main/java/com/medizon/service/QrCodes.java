@@ -16,6 +16,11 @@ public final class QrCodes {
 
     /** An SVG of {@code text}: one path of dark squares on white, with the usual quiet zone around it. */
     public static String svg(String text) {
+        return svg(text, "QR code for your authenticator app");
+    }
+
+    /** As {@link #svg(String)}, read out to screen readers as {@code label}. */
+    public static String svg(String text, String label) {
         try {
             BitMatrix m = new QRCodeWriter().encode(text, BarcodeFormat.QR_CODE, 0, 0,
                     Map.of(EncodeHintType.ERROR_CORRECTION, ErrorCorrectionLevel.M, EncodeHintType.MARGIN, 0));
@@ -27,7 +32,7 @@ public final class QrCodes {
                 }
             }
             return "<svg xmlns=\"http://www.w3.org/2000/svg\" viewBox=\"0 0 " + size + " " + size + "\" shape-rendering=\"crispEdges\""
-                    + " role=\"img\" aria-label=\"QR code for your authenticator app\">"
+                    + " role=\"img\" aria-label=\"" + label.replace("\"", "") + "\">"
                     + "<rect width=\"" + size + "\" height=\"" + size + "\" fill=\"#fff\"/>"
                     + "<path fill=\"#000\" d=\"" + path + "\"/></svg>";
         } catch (WriterException e) {

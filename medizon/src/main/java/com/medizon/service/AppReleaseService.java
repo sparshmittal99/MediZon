@@ -58,7 +58,22 @@ public class AppReleaseService {
         this.dir = Paths.get(uploads).toAbsolutePath().normalize().resolve("android");
     }
 
+    /** How long {@link #latest()} trusts what it last read: every page asks (the "Get the app" banner and footer). */
+    private static final long CACHE_MS = 60_000;
+    private volatile Optional<Release> cached;
+    private volatile long cachedAt;
+
+    /** The published version, if any. Read from disk at most once a minute; publishing or withdrawing resets it. */
     public Optional<Release> latest() {
+        Optional<Release> c = cached;
+        if (c != null && System.currentTimeMillis() - cachedAt < CACHE_MS) return c;
+        Optional<Release> fresh = read();
+        cached = fresh;
+        cachedAt = System.currentTimeMillis();
+        return fresh;
+    }
+
+    private Optional<Release> read() {
         Path p = dir.resolve("latest.json");
         if (!Files.isRegularFile(p)) return Optional.empty();
         try {
@@ -100,7 +115,7 @@ public class AppReleaseService {
             if (!PACKAGE.equals(info.packageName())) {
                 throw new BusinessException("That APK is a different app (" + info.packageName() + "), not MediZon.");
             }
-            Optional<Release> now = latest();
+            Optional<Release> now = read();
             if (now.isPresent() && info.versionCode() <= now.get().versionCode()) {
                 throw new BusinessException("Version " + info.versionName() + " (" + info.versionCode() + ") isn't newer than "
                         + now.get().versionName() + " (" + now.get().versionCode() + "), which is out now. Raise versionCode in "
@@ -117,6 +132,7 @@ public class AppReleaseService {
             Path tmp = dir.resolve(".latest-" + UUID.randomUUID() + ".json");
             json.writeValue(tmp.toFile(), r);
             Files.move(tmp, dir.resolve("latest.json"), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            cached = null;
             removeOld(file);
             log.info("Android app {} ({}) published, {} bytes{}", r.versionName(), r.versionCode(), size, required ? ", required" : "");
             return r;
@@ -134,6 +150,7 @@ public class AppReleaseService {
     public synchronized void withdraw() {
         try {
             Files.deleteIfExists(dir.resolve("latest.json"));
+            cached = null;
         } catch (IOException e) {
             throw new BusinessException("Couldn't withdraw the update. Try again.");
         }

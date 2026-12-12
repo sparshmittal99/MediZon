@@ -38,6 +38,7 @@ public class GlobalModelAdvice {
     private final LiveUpdates liveUpdates;
     private final MaintenanceService maintenance;
     private final OrderSettingsService orderSettings;
+    private final AppReleaseService appReleases;
 
     @ModelAttribute
     public void common(Model model, HttpServletRequest request, HttpServletResponse response) {
@@ -48,6 +49,8 @@ public class GlobalModelAdvice {
         model.addAttribute("freeDeliveryAbove", OrderSettingsService.plain(os.getFreeDeliveryAbove()));
         model.addAttribute("deliveryAlwaysFree", os.isDeliveryAlwaysFree());
         model.addAttribute("inApp", isApp(request));
+        // The Android app, for the "Get the app" banner and footer link (web only: the app doesn't advertise itself)
+        if (!isApp(request)) model.addAttribute("androidApp", appReleases.latest().orElse(null));
         model.addAttribute("maintenance", maintenance.current().map(MaintenanceBanner::of).orElse(null));
         Optional<User> signedIn = currentUser.find();
         // Shop by category: the header's category bar and the "All" menu
