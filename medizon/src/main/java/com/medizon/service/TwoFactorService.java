@@ -1,10 +1,12 @@
 package com.medizon.service;
 
+import com.medizon.config.LoginThrottle;
 import com.medizon.domain.NotificationType;
 import com.medizon.domain.User;
 import com.medizon.repository.UserRepository;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -36,6 +38,8 @@ public class TwoFactorService {
     private final SecretCipher cipher;
     private final TrustedDeviceService trustedDevices;
     private final NotificationService notifications;
+    private final PasswordEncoder passwordEncoder;
+    private final LoginThrottle loginThrottle;
     private Clock clock = Clock.systemUTC();
 
     void setClock(Clock clock) { this.clock = clock; }
@@ -71,12 +75,33 @@ public class TwoFactorService {
         return codes;
     }
 
-    /** Turns 2FA off after a code from the app (or a backup code). Every trusted device is forgotten. */
+    /** The throttle's count for wrong tries at turning 2FA off (apart from sign-in's). */
+    static final String DISABLE_KIND = "2fa-off";
+
+    /**
+     * Turns 2FA off after the account's password (none for an account made with Google, which has none) and a code
+     * from the app (or a backup code). {@value LoginThrottle#MAX_PER_ACCOUNT} wrong tries lock it for
+     * {@code LoginThrottle.WINDOW}, and the owner is emailed. Every trusted device is forgotten.
+     */
     @Transactional
-    public void disable(User user, String code) {
+    public void disable(User user, String password, String code, String ip) {
         User u = fresh(user);
         if (!u.isTwoFactorEnabled()) throw new BusinessException("Two-step verification is already off.");
-        if (check(u, code) == Check.WRONG) throw new BusinessException("That code isn't right. Enter the code your authenticator app shows now.");
+        String email = u.getEmail();
+        // Counted before it's checked, so a burst of guesses sent at once can't all slip past the limit
+        if (!loginThrottle.tryCode(DISABLE_KIND, email, ip)) throw locked();
+        boolean passwordRight = !u.isPasswordSet() || (password != null && passwordEncoder.matches(password, u.getPassword()));
+        // The code is only checked (and used up, if a backup code) once the password is right
+        if (!passwordRight || check(u, code) == Check.WRONG) {
+            int left = loginThrottle.codeTriesLeft(DISABLE_KIND, email);
+            if (left == 0) {
+                loginThrottle.locked(email, ip, LoginThrottle.AccountLocked.Reason.TWO_FACTOR_OFF);
+                throw locked();
+            }
+            throw new BusinessException((passwordRight ? "That code isn't right." : "That password isn't right.")
+                    + " " + left + (left == 1 ? " try" : " tries") + " left.");
+        }
+        loginThrottle.codeSucceeded(DISABLE_KIND, email);
         turnOff(u);
         copy(u, user);
         tell(u, "Two-step verification is off",
@@ -149,6 +174,11 @@ public class TwoFactorService {
         u.setTwoFactorLastStep(0);
         users.save(u);
         trustedDevices.forgetAll(u);
+    }
+
+    private static BusinessException locked() {
+        return new BusinessException("Too many wrong tries. Wait " + LoginThrottle.WINDOW.toMinutes()
+                + " minutes, then try again. We've emailed you about it.");
     }
 
     private long nowStep() { return Totp.step(clock.instant().getEpochSecond()); }

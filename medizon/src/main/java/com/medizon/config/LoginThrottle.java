@@ -1,5 +1,7 @@
 package com.medizon.config;
 
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.context.ApplicationEventPublisher;
 import org.springframework.scheduling.annotation.Scheduled;
 import org.springframework.stereotype.Component;
 
@@ -25,11 +27,11 @@ import java.util.concurrent.ConcurrentHashMap;
 @Component
 public class LoginThrottle {
 
-    static final int MAX_PER_ACCOUNT = 5;
+    public static final int MAX_PER_ACCOUNT = 5;
     static final int MAX_PER_IP = 30;
     /** Code emails (registration, resend, password reset) one address may ask for per window. */
     static final int MAX_EMAILS_PER_IP = 10;
-    static final Duration WINDOW = Duration.ofMinutes(15);
+    public static final Duration WINDOW = Duration.ofMinutes(15);
 
     private final Clock clock;
     private final Map<String, Deque<Instant>> failures = new ConcurrentHashMap<>();
@@ -43,7 +45,42 @@ public class LoginThrottle {
     }
 
     public void failed(String email, String ip) {
+        failed(email, ip, AccountLocked.Reason.PASSWORD);
+    }
+
+    /** A wrong try at signing in; the one that locks the account tells its owner ({@link AccountLocked}). */
+    public synchronized void failed(String email, String ip, AccountLocked.Reason reason) {
         record(accountKey(email), ipKey(ip));
+        if (count(accountKey(email)) == MAX_PER_ACCOUNT) locked(email, ip, reason);
+    }
+
+    /** Tries left at a {@code kind} code for this email before it locks (the per-address count aside). */
+    public int codeTriesLeft(String kind, String email) {
+        return Math.max(0, MAX_PER_ACCOUNT - count(codeKey(kind, email)));
+    }
+
+    /** Lock-out emails go out through this (AccountLockAlerts); left unset in unit tests, where nothing is sent. */
+    private ApplicationEventPublisher events;
+
+    @Autowired(required = false)
+    void setEvents(ApplicationEventPublisher events) { this.events = events; }
+
+    /** The try that just locked this email: its owner is told (AccountLockAlerts). */
+    public void locked(String email, String ip, AccountLocked.Reason reason) {
+        if (events == null || email == null || email.isBlank()) return;
+        try {
+            events.publishEvent(new AccountLocked(email.trim(), ip, reason));
+        } catch (Exception ignored) {
+            // an alert that can't be sent never gets in the way of the lock itself
+        }
+    }
+
+    /**
+     * An account just got locked for {@link #WINDOW}: {@code PASSWORD} wrong passwords, {@code SIGN_IN_CODE} wrong
+     * 2FA codes after the right password, {@code TWO_FACTOR_OFF} wrong tries at turning 2FA off.
+     */
+    public record AccountLocked(String email, String ip, Reason reason) {
+        public enum Reason { PASSWORD, SIGN_IN_CODE, TWO_FACTOR_OFF }
     }
 
     /**

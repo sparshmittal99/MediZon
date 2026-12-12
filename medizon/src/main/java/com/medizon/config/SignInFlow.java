@@ -157,7 +157,8 @@ public class SignInFlow {
 
     /** A wrong code: returns how many tries are left; at none the sign-in starts over. */
     public int wrongCode(HttpServletRequest request, Pending p) {
-        loginThrottle.failed(p.email(), request.getRemoteAddr());   // too many and the password is refused for a while too
+        // too many and the password is refused for a while too
+        loginThrottle.failed(p.email(), request.getRemoteAddr(), LoginThrottle.AccountLocked.Reason.SIGN_IN_CODE);
         Pending next = p.tried();
         HttpSession session = request.getSession();
         if (next.tries() >= MAX_TRIES) {

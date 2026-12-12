@@ -4,6 +4,7 @@ import com.medizon.domain.User;
 import com.medizon.service.CurrentUser;
 import com.medizon.service.Totp;
 import com.medizon.service.TwoFactorService;
+import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpSession;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Controller;
@@ -67,8 +68,9 @@ public class TwoFactorController {
     }
 
     @PostMapping("/disable")
-    public String disable(@RequestParam(required = false) String code, RedirectAttributes ra) {
-        twoFactor.disable(currentUser.get(), code);
+    public String disable(@RequestParam(required = false) String password, @RequestParam(required = false) String code,
+                          HttpServletRequest request, RedirectAttributes ra) {
+        twoFactor.disable(currentUser.get(), password, code, request.getRemoteAddr());
         ra.addFlashAttribute("success", "Two-step verification is off. Signing in asks for your password or Google account only.");
         return "redirect:/account#two-factor";
     }

@@ -1,9 +1,12 @@
 package com.medizon.service;
 
+import com.medizon.config.LoginThrottle;
 import com.medizon.domain.User;
 import com.medizon.repository.UserRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.PasswordEncoder;
 
 import java.nio.charset.StandardCharsets;
 import java.time.Clock;
@@ -80,6 +83,7 @@ class TwoFactorTest {
 
     // ------------------------------------------------------------------ TwoFactorService
 
+    private final PasswordEncoder encoder = new BCryptPasswordEncoder(4);
     private UserRepository users;
     private TrustedDeviceService trusted;
     private TwoFactorService service;
@@ -90,7 +94,8 @@ class TwoFactorTest {
     void setUp() {
         users = mock(UserRepository.class);
         trusted = mock(TrustedDeviceService.class);
-        service = new TwoFactorService(users, new SecretCipher("test-key"), trusted, mock(NotificationService.class));
+        service = new TwoFactorService(users, new SecretCipher("test-key"), trusted, mock(NotificationService.class),
+                encoder, new LoginThrottle());
         service.setClock(Clock.fixed(now, ZoneOffset.UTC));
         user = new User();
         user.setId(5L);
@@ -130,17 +135,34 @@ class TwoFactorTest {
     }
 
     @Test
-    void turningOffNeedsACodeAndForgetsTrustedDevices() {
+    void turningOffNeedsThePasswordAndACodeAndForgetsTrustedDevices() {
+        user.setPassword(encoder.encode("secret-pw"));
         String secret = Totp.newSecret();
         List<String> codes = service.enable(user, secret, codeNow(secret));
-        assertThrows(BusinessException.class, () -> service.disable(user, "nope"));
+        assertThrows(BusinessException.class, () -> service.disable(user, "secret-pw", "nope", "1.1.1.1"));
+        // The right code with the wrong password: refused, and the backup code isn't used up
+        assertThrows(BusinessException.class, () -> service.disable(user, "wrong", codes.get(0), "1.1.1.1"));
         assertThat(user.isTwoFactorEnabled()).isTrue();
+        assertThat(user.getBackupCodesLeft()).isEqualTo(8);
 
-        service.disable(user, codes.get(0));
+        service.disable(user, "secret-pw", codes.get(0), "1.1.1.1");
         assertThat(user.isTwoFactorEnabled()).isFalse();
         assertThat(user.getTwoFactorSecret()).isNull();
         assertThat(user.getBackupCodesLeft()).isZero();
         verify(trusted, times(2)).forgetAll(user);
+    }
+
+    @Test
+    void fiveWrongTriesAtTurningOffLockItEvenForTheRightOnes() {
+        user.setPassword(encoder.encode("secret-pw"));
+        String secret = Totp.newSecret();
+        List<String> codes = service.enable(user, secret, codeNow(secret));
+        for (int i = 0; i < LoginThrottle.MAX_PER_ACCOUNT; i++) {
+            assertThrows(BusinessException.class, () -> service.disable(user, "wrong", codes.get(0), "1.1.1.1"));
+        }
+        BusinessException e = assertThrows(BusinessException.class, () -> service.disable(user, "secret-pw", codes.get(0), "1.1.1.1"));
+        assertThat(e.getMessage()).startsWith("Too many wrong tries");
+        assertThat(user.isTwoFactorEnabled()).isTrue();
     }
 
     @Test

@@ -80,18 +80,22 @@ public class SecurityConfig {
     static final String CONTENT_SECURITY_POLICY = String.join("; ",
             "default-src 'self'",
             "script-src 'self' https://cdn.jsdelivr.net https://translate.google.com https://translate.googleapis.com"
-                    + " https://translate-pa.googleapis.com https://www.gstatic.com https://*.razorpay.com",
+                    + " https://translate-pa.googleapis.com https://www.gstatic.com https://*.razorpay.com"
+                    + " https://static.cloudflareinsights.com",
             "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://fonts.googleapis.com https://www.gstatic.com"
                     + " https://translate.googleapis.com",
             "font-src 'self' data: https://cdn.jsdelivr.net https://fonts.gstatic.com",
             "img-src 'self' data: blob: https:",
-            "connect-src 'self' https://translate.googleapis.com"
-                    + " https://translate-pa.googleapis.com https://*.razorpay.com",
-            "frame-src https://translate.google.com https://translate.googleapis.com https://*.razorpay.com",
+            // jsDelivr: the browser fetches Bootstrap's source maps; Cloudflare: its Web Analytics beacon
+            "connect-src 'self' https://cdn.jsdelivr.net https://translate.googleapis.com"
+                    + " https://translate-pa.googleapis.com https://*.razorpay.com https://cloudflareinsights.com",
+            // 'self': Google's translator puts this site's own page in a hidden frame and reads it
+            "frame-src 'self' https://translate.google.com https://translate.googleapis.com https://*.razorpay.com",
             "object-src 'none'",
             "base-uri 'self'",
             "form-action 'self' https://*.razorpay.com",
-            "frame-ancestors 'none'",
+            // Only this site may frame its pages (the translator's frame above); no other site can
+            "frame-ancestors 'self'",
             "report-uri /api/monitoring/csp-report");
 
     /**
@@ -193,8 +197,9 @@ public class SecurityConfig {
             // Razorpay's webhook is signed instead
             .csrf(csrf -> csrf.ignoringRequestMatchers("/api/monitoring/**", "/api/auth/**", "/api/app/schedule", "/api/app/doses", "/api/app/push-token",
                     com.medizon.api.RazorpayWebhookApi.PATH))
-            // On top of Spring's defaults (nosniff, X-Frame-Options DENY, HSTS over HTTPS, no-store)
+            // On top of Spring's defaults (nosniff, HSTS over HTTPS, no-store). Frames: same origin only, as frame-ancestors
             .headers(headers -> headers
+                .frameOptions(frame -> frame.sameOrigin())
                 .addHeaderWriter((request, response) -> response.setHeader("Content-Security-Policy",
                         usesTranslator(request) ? CONTENT_SECURITY_POLICY_TRANSLATED : CONTENT_SECURITY_POLICY))
                 .referrerPolicy(r -> r.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
