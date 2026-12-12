@@ -511,7 +511,7 @@
     // ---- App updates for builds made before the app could update itself (it has no updatesBuiltIn() then) ----
     // A card offers the new APK; the WebView downloads it and the phone installs it from the "Downloaded"
     // notification. Newer builds check, download and install on their own (Updater.kt), so this never shows there.
-    if (typeof app.updatesBuiltIn !== 'function') {
+    if (typeof app.updatesBuiltIn !== 'function' && !/\/app\/update$/.test(location.pathname)) {
         const KEY = 'mzUpdateCardHiddenUntil';
         const hiddenUntil = Number(localStorage.getItem(KEY) || 0);
         if (Date.now() > hiddenUntil) {

@@ -224,8 +224,8 @@ class SettingsActivity : AppCompatActivity() {
             open(Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.BASE_URL)))
         }
         row("Notification settings", "Sounds and channels for MediZon") { openAppNotificationSettings() }
-        updateRow = row("Check for updates", "Version ${BuildConfig.VERSION_NAME}") { checkForUpdates() }
-        row("About", "MediZon for Android · version ${BuildConfig.VERSION_NAME}", clickable = false)
+        // The version row: tapping it checks for a newer version (Updater)
+        updateRow = row("About", versionText()) { checkForUpdates() }
     }
 
     private fun section(title: String) {
@@ -488,10 +488,12 @@ class SettingsActivity : AppCompatActivity() {
             .show()
     }
 
+    private fun versionText() = "MediZon for Android · version ${BuildConfig.VERSION_NAME} · Tap to check for updates"
+
     private fun checkForUpdates() {
-        setSummary(updateRow, "Checking…")
+        setSummary(updateRow, "Checking for updates…")
         Updater.checkNow(this) { newer, failed ->
-            setSummary(updateRow, "Version ${BuildConfig.VERSION_NAME}")
+            setSummary(updateRow, versionText())
             when {
                 failed -> toast("Couldn't check. Check the connection and try again.")
                 newer == null -> toast("You have the latest version of MediZon")

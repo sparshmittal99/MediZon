@@ -69,6 +69,8 @@ class MainActivity : AppCompatActivity() {
 
     companion object {
         const val EXTRA_PATH = "in.medizon.app.PATH"
+        /** The "app update" notification's link (AppUpdateNotifier on the server): opens the update sheet. */
+        const val UPDATE_PATH = "/app/update"
 
         /** True while MainActivity is resumed (push messages are then shown live by the page). */
         @Volatile var foreground = false
@@ -121,6 +123,8 @@ class MainActivity : AppCompatActivity() {
     // App lock: the phone's unlock prompt is up, and when it last closed without unlocking
     private var unlocking = false
     private var promptClosedAt = 0L
+    // The "app update" notification was opened: check and show the update sheet once the app is unlocked
+    private var updateRequested = false
 
     private var splashDone = false
     private var pageLoading = false
@@ -272,7 +276,7 @@ class MainActivity : AppCompatActivity() {
         watchNetwork()
 
         cleanOldCameraFiles()
-        loadUrl(urlFor(pathFrom(intent)))
+        openPath(pathFrom(intent), firstPage = true)
 
         if (Store.isLinked(this)) {
             Sync.syncNow(this)
@@ -284,7 +288,7 @@ class MainActivity : AppCompatActivity() {
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
-        pathFrom(intent)?.let { loadUrl(urlFor(it)) }
+        pathFrom(intent)?.let { openPath(it, firstPage = false) }
     }
 
     override fun onResume() {
@@ -352,11 +356,41 @@ class MainActivity : AppCompatActivity() {
         askToUnlock()
     }
 
-    /** A newer app version published on the website (Updater): looked for a moment after the app opens, unlocked. */
+    /** A page asked for by a notification or a link. The update link shows the update sheet over the home page. */
+    private fun openPath(path: String?, firstPage: Boolean) {
+        if (path != null && path.substringBefore('?').substringBefore('#') == UPDATE_PATH) {
+            if (firstPage) loadUrl(urlFor("/"))
+            requestUpdateSheet()
+        } else if (firstPage || path != null) {
+            loadUrl(urlFor(path))
+        }
+    }
+
+    private fun requestUpdateSheet() {
+        updateRequested = true
+        checkForUpdateSoon()
+    }
+
+    /**
+     * A newer app version published on the website (Updater): looked for a moment after the app opens, unlocked.
+     * After the update notification it's checked at once and shown, or "You have the latest version" is said.
+     */
     private fun checkForUpdateSoon() {
         webView.postDelayed({
-            if (!locked && foreground && !isFinishing && !isDestroyed) Updater.autoCheck(this)
-        }, 2500)
+            if (locked || !foreground || isFinishing || isDestroyed) return@postDelayed
+            if (updateRequested) {
+                updateRequested = false
+                Updater.checkNow(this) { newer, failed ->
+                    when {
+                        failed -> toast("Couldn't check for the update. Check the connection and try again.")
+                        newer == null -> toast("You have the latest version of MediZon")
+                        else -> Updater.offer(this, newer)
+                    }
+                }
+            } else {
+                Updater.autoCheck(this)
+            }
+        }, if (updateRequested) 700 else 2500)
     }
 
     private fun centreLockMark() {
@@ -579,6 +613,7 @@ class MainActivity : AppCompatActivity() {
             if (!mainFrame) return false // iframes (maps, embeds) load normally
             val host = uri.host?.lowercase() ?: ""
             if (host == baseHost) {
+                if (uri.path == UPDATE_PATH) { requestUpdateSheet(); return true }
                 if (scheme == "http") { loadUrl(uri.buildUpon().scheme("https").build().toString()); return true }
                 return false
             }

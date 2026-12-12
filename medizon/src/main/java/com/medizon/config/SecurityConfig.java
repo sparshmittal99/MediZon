@@ -160,7 +160,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/app/page-state").permitAll()
                 .requestMatchers("/api/app/link", "/api/app/unlink").hasRole("CUSTOMER")
                 // App updates without the Play Store (AppReleaseController): the version check and the APK itself
-                .requestMatchers(HttpMethod.GET, "/api/app/android/latest", "/app/android/*").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/app/android/latest", "/app/android/*", "/app/update").permitAll()
                 // Razorpay's webhook: signed with the webhook secret, checked in RazorpayWebhookApi
                 .requestMatchers(HttpMethod.POST, com.medizon.api.RazorpayWebhookApi.PATH).permitAll()
                 .requestMatchers("/", "/medicines", "/medicines/**", "/help", "/settings", "/register", "/verify-email", "/verify-email/resend", "/login", "/login/**", "/account/secure", "/forgot-password", "/verify-code", "/reset-password", "/resend-code", "/api/auth/**",

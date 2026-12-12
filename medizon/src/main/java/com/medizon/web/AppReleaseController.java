@@ -39,6 +39,7 @@ public class AppReleaseController {
     public static final String APK_TYPE = "application/vnd.android.package-archive";
 
     private final AppReleaseService releases;
+    private final AppUpdateNotifier notifier;
 
     // ------------------------------------------------------------------ admin (/admin/** is admin-only)
 
@@ -64,7 +65,9 @@ public class AppReleaseController {
         }
         try {
             Release r = releases.publish(request.getInputStream(), notes, required);
-            return ResponseEntity.ok(Map.of("message", "MediZon " + r.versionName() + " is out. Phones get it the next time the app opens."));
+            notifier.announce(r);
+            return ResponseEntity.ok(Map.of("message", "MediZon " + r.versionName() + " is out. App users are being notified,"
+                    + " and phones also find it the next time the app opens."));
         } catch (BusinessException e) {
             return ResponseEntity.badRequest().body(Map.of("error", e.getMessage()));
         }
@@ -78,6 +81,16 @@ public class AppReleaseController {
     }
 
     // ------------------------------------------------------------------ public
+
+    /**
+     * Where the "app update" notification leads. The app (1.5 and later) catches this link and shows its own update
+     * sheet; older builds and browsers get this page, with the APK to download.
+     */
+    @GetMapping(AppUpdateNotifier.LINK)
+    public String updatePage(Model model) {
+        model.addAttribute("release", releases.latest().orElse(null));
+        return "app-update";
+    }
 
     /** What the app compares itself with. Empty JSON when nothing is published. */
     @GetMapping("/api/app/android/latest")

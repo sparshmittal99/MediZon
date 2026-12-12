@@ -23,4 +23,18 @@ public interface NotificationDeviceRepository extends JpaRepository<Notification
 
     /** The push tokens of Android apps signed in to active customer accounts, each once. */
     default List<String> findCustomerPushTokens() { return findPushTokens(com.medizon.domain.Role.CUSTOMER); }
+
+    /**
+     * Active customers with the Android app on a phone that isn't on {@code versionCode} yet (or hasn't said which
+     * version it is): who to tell about a new app version.
+     */
+    @org.springframework.data.jpa.repository.Query("select distinct u from NotificationDevice d join d.user u"
+            + " where (d.appTokenHash is not null or d.pushToken is not null) and (d.appVersion is null or d.appVersion < :versionCode)"
+            + " and u.role = :role and u.enabled = true and u.deleted = false")
+    List<User> findUsersWithOlderApp(@org.springframework.data.repository.query.Param("versionCode") int versionCode,
+                                     @org.springframework.data.repository.query.Param("role") com.medizon.domain.Role role);
+
+    default List<User> findCustomersWithOlderApp(int versionCode) {
+        return findUsersWithOlderApp(versionCode, com.medizon.domain.Role.CUSTOMER);
+    }
 }

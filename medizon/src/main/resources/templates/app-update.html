@@ -1,0 +1,36 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('App update')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<!-- Where the "app update" notification leads (AppReleaseController). The app from 1.5 on opens its own update
+     sheet instead of this page; older app versions and browsers download the APK from here. -->
+<main class="container mz-page" style="max-width: 36rem">
+    <div class="mz-panel text-center py-4 px-3 px-sm-4">
+        <span class="mz-hist-icon mx-auto mb-3" aria-hidden="true"><i class="bi bi-arrow-down-circle"></i></span>
+        <th:block th:if="${release != null}">
+            <h1 class="mz-page-title mb-1">Update the MediZon app</h1>
+            <p class="text-muted mb-3" th:text="'Version ' + ${release.versionName()} + ' · ' + ${release.sizeText()}">Version 1.6 · 6.4 MB</p>
+            <p th:if="${!#strings.isEmpty(release.notes())}" class="text-start mb-4" style="white-space: pre-line" th:text="${release.notes()}">What's new</p>
+            <a class="btn btn-primary btn-lg px-4" th:href="@{${release.url()}}"><i class="bi bi-download me-2"></i>Download update</a>
+            <ol class="text-start small text-muted mt-4 mb-0 ps-3">
+                <li>Tap <strong>Download update</strong>.</li>
+                <li>When it's downloaded, tap the <strong>Downloaded</strong> notification (or open it from Files &gt; Downloads).</li>
+                <li>Tap <strong>Update</strong>. If Android asks, allow installing from this source, then go back and tap Update.</li>
+            </ol>
+            <p class="small text-muted mt-3 mb-0">After this, the app updates itself: it tells you when a new version is out.</p>
+        </th:block>
+        <th:block th:if="${release == null}">
+            <h1 class="mz-page-title mb-1">You're up to date</h1>
+            <p class="text-muted mb-3">There's no new version of the MediZon app right now.</p>
+            <a class="btn btn-outline-primary" th:href="@{/}">Go to MediZon</a>
+        </th:block>
+    </div>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+</body>
+</html>
