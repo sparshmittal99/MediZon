@@ -34,6 +34,9 @@ class AppReleaseServiceTest {
 
         AppReleaseService service = new AppReleaseService(uploads.toString());
         assertThat(service.latest()).isEmpty();
+        // An older version already on the server: deleted once the new one is published
+        Path old = Files.createDirectories(uploads.resolve("android")).resolve("medizon-1.apk");
+        Files.write(old, new byte[]{1, 2, 3});
         byte[] apk = Files.readAllBytes(BUILT);
         AppReleaseService.Release r = service.publish(new ByteArrayInputStream(apk), "  Price history  ", true);
         assertThat(r.versionCode()).isEqualTo(info.versionCode());
@@ -44,6 +47,7 @@ class AppReleaseServiceTest {
         assertThat(r.url()).isEqualTo("/app/android/medizon-" + info.versionCode() + ".apk");
         assertThat(service.latest()).get().extracting(AppReleaseService.Release::versionCode).isEqualTo(info.versionCode());
         assertThat(service.apk(r.file())).isPresent();
+        assertThat(old).doesNotExist();
 
         // The same version again isn't newer
         assertThatThrownBy(() -> service.publish(new ByteArrayInputStream(apk), "", false))

@@ -79,7 +79,7 @@ public class AppReleaseService {
 
     /**
      * Publishes the APK in {@code body} (the upload, read up to {@link #MAX_BYTES}). It must be MediZon's app with a
-     * higher version than the one out now. The previous APK is kept for phones still downloading it; older ones go.
+     * higher version than the one out now. Every older APK is deleted, so only the newest takes up space.
      */
     public synchronized Release publish(InputStream body, String notes, boolean required) {
         try {
@@ -117,7 +117,7 @@ public class AppReleaseService {
             Path tmp = dir.resolve(".latest-" + UUID.randomUUID() + ".json");
             json.writeValue(tmp.toFile(), r);
             Files.move(tmp, dir.resolve("latest.json"), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            removeOld(file, now.map(Release::file).orElse(null));
+            removeOld(file);
             log.info("Android app {} ({}) published, {} bytes{}", r.versionName(), r.versionCode(), size, required ? ", required" : "");
             return r;
         } catch (BusinessException e) {
@@ -150,10 +150,11 @@ public class AppReleaseService {
         return total;
     }
 
-    private void removeOld(String keep, String previous) {
+    /** Deletes every APK but {@code keep}. */
+    private void removeOld(String keep) {
         try (Stream<Path> files = Files.list(dir)) {
             files.filter(p -> FILE.matcher(p.getFileName().toString()).matches())
-                    .filter(p -> !p.getFileName().toString().equals(keep) && !p.getFileName().toString().equals(previous))
+                    .filter(p -> !p.getFileName().toString().equals(keep))
                     .forEach(p -> { try { Files.deleteIfExists(p); } catch (IOException ignored) { } });
         } catch (IOException ignored) { }
     }

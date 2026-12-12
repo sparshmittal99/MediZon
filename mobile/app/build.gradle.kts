@@ -26,8 +26,8 @@ android {
         applicationId = "in.medizon.app"
         minSdk = 26
         targetSdk = 34
-        versionCode = 5
-        versionName = "1.5"
+        versionCode = 6
+        versionName = "1.6"
         // The site the app shows. Links to it (in emails, etc.) open the app: see the App Links filter in the manifest
         val siteHost = "medizon.me"
         buildConfigField("String", "BASE_URL", "\"https://$siteHost\"")
