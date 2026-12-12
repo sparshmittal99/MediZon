@@ -43,6 +43,6 @@
     <string name="channel_dose_updates">Dose updates</string>
     <string name="channel_dose_updates_desc">Confirms a dose right after it is marked Taken or Skipped.</string>
     <string name="lock_title">MediZon is locked</string>
-    <string name="lock_body">Use your fingerprint or phone screen lock to open MediZon.</string>
+    <string name="lock_body">For your security, you can only use MediZon after unlocking it with your fingerprint or phone screen lock.</string>
     <string name="unlock">Unlock</string>
 </resources>

@@ -111,60 +111,90 @@
             android:textSize="30sp" />
     </FrameLayout>
 
-    <!-- App lock (AppLock): covers everything until the phone's fingerprint / screen lock says it's the owner -->
-    <LinearLayout
+    <!-- App lock (AppLock): the start screen itself, full screen with no system bars; the card shows if the unlock is cancelled -->
+    <FrameLayout
         android:id="@+id/lockView"
         android:layout_width="match_parent"
         android:layout_height="match_parent"
         android:background="@color/mz_header"
         android:clickable="true"
         android:focusable="true"
-        android:gravity="center"
-        android:orientation="vertical"
-        android:padding="32dp"
         android:visibility="gone">
 
         <ImageView
             android:layout_width="72dp"
             android:layout_height="72dp"
+            android:layout_gravity="center"
             android:contentDescription="@null"
             android:src="@drawable/ic_mark" />
 
         <TextView
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
+            android:layout_gravity="center"
+            android:layout_marginTop="72dp"
             android:fontFamily="@font/figtree_extrabold"
-            android:gravity="center"
             android:letterSpacing="-0.02"
-            android:text="@string/lock_title"
+            android:text="@string/wordmark"
             android:textColor="@color/mz_white"
-            android:textSize="22sp" />
+            android:textSize="30sp" />
 
-        <TextView
-            android:layout_width="wrap_content"
+        <!-- Shown when the unlock prompt is closed without unlocking (like payment apps) -->
+        <LinearLayout
+            android:id="@+id/lockCard"
+            android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="8dp"
-            android:gravity="center"
-            android:maxWidth="300dp"
-            android:text="@string/lock_body"
-            android:textColor="@color/mz_white_80"
-            android:textSize="15sp" />
+            android:layout_gravity="bottom"
+            android:layout_margin="16dp"
+            android:background="@drawable/bg_lock_card"
+            android:elevation="8dp"
+            android:gravity="center_horizontal"
+            android:orientation="vertical"
+            android:paddingStart="24dp"
+            android:paddingTop="24dp"
+            android:paddingEnd="24dp"
+            android:paddingBottom="20dp"
+            android:visibility="gone">
 
-        <Button
-            android:id="@+id/unlockButton"
-            android:layout_width="wrap_content"
-            android:layout_height="48dp"
-            android:layout_marginTop="32dp"
-            android:background="@drawable/btn_white_filled"
-            android:fontFamily="@font/figtree_semibold"
-            android:minWidth="160dp"
-            android:paddingStart="28dp"
-            android:paddingEnd="28dp"
-            android:stateListAnimator="@null"
-            android:text="@string/unlock"
-            android:textAllCaps="false"
-            android:textColor="@color/mz_header"
-            android:textSize="16sp" />
-    </LinearLayout>
+            <ImageView
+                android:layout_width="48dp"
+                android:layout_height="48dp"
+                android:background="@drawable/bg_icon_tile"
+                android:contentDescription="@null"
+                android:padding="12dp"
+                android:src="@drawable/ic_lock" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="14dp"
+                android:fontFamily="@font/figtree_extrabold"
+                android:gravity="center"
+                android:text="@string/lock_title"
+                android:textColor="@color/mz_text"
+                android:textSize="19sp" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginTop="6dp"
+                android:gravity="center"
+                android:text="@string/lock_body"
+                android:textColor="@color/mz_text2"
+                android:textSize="14sp" />
+
+            <Button
+                android:id="@+id/unlockButton"
+                android:layout_width="match_parent"
+                android:layout_height="48dp"
+                android:layout_marginTop="20dp"
+                android:background="@drawable/btn_green_filled"
+                android:fontFamily="@font/figtree_semibold"
+                android:stateListAnimator="@null"
+                android:text="@string/unlock"
+                android:textAllCaps="false"
+                android:textColor="@color/mz_white"
+                android:textSize="16sp" />
+        </LinearLayout>
+    </FrameLayout>
 </FrameLayout>

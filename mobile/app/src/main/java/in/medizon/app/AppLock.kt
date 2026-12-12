@@ -15,8 +15,9 @@ import androidx.fragment.app.FragmentActivity
 
 /**
  * App lock, like payment apps: when it's on, opening MediZon asks for the phone's own fingerprint, face or screen lock
- * (PIN, pattern or password). It locks when the app starts and when it comes back after [GRACE_MS] in the background;
- * coming back from something the app opened itself (camera, file picker, voice input, a UPI app) doesn't count.
+ * (PIN, pattern or password). It locks when the app starts fresh after the phone cleared it from memory, and when it
+ * comes back after [GRACE_MS] in the background (Home, another app). Coming back from something the app opened itself
+ * (camera, file picker, voice input, a UPI app) doesn't count, and neither does reopening after closing it with Back.
  * Only the main screen and App settings are guarded: dose alarms ring and can be answered without unlocking.
  */
 object AppLock {
@@ -33,6 +34,8 @@ object AppLock {
     @Volatile private var backgroundAt = 0L
     /** The app sent the user somewhere and expects them back (file picker, UPI...): no lock for that return. */
     @Volatile private var expectingReturn = false
+    /** Closed with Back while unlocked: the next open stays unlocked. */
+    @Volatile private var closedByBack = false
     private var guardedStarted = 0
 
     fun isOn(c: Context): Boolean = c.applicationContext.getSharedPreferences(FILE, Context.MODE_PRIVATE).getBoolean(K_ON, false)
@@ -61,21 +64,28 @@ object AppLock {
 
     /** Whether a guarded screen showing now must be unlocked first. Call from its onResume. */
     fun needsUnlock(c: Context): Boolean {
-        if (!isOn(c)) { backgroundAt = 0L; expectingReturn = false; return false }
-        if (unlocked && backgroundAt != 0L) {
+        if (!isOn(c)) { backgroundAt = 0L; expectingReturn = false; closedByBack = false; return false }
+        if (unlocked && backgroundAt != 0L && !closedByBack) {
             val away = SystemClock.elapsedRealtime() - backgroundAt
             val allowed = if (expectingReturn) EXPECTED_RETURN_MS else GRACE_MS
             if (away > allowed) unlocked = false
         }
         // Checked: the time away no longer counts
-        if (unlocked) { backgroundAt = 0L; expectingReturn = false }
+        if (unlocked) { backgroundAt = 0L; expectingReturn = false; closedByBack = false }
         return !unlocked
     }
+
+    /**
+     * The user closed the app with Back: opening it again doesn't ask to unlock, however long it was closed. Once the
+     * phone clears the app from memory (Recents, Clear all, or Android itself), a new start always asks.
+     */
+    fun closedWithBack() { if (unlocked) closedByBack = true }
 
     fun markUnlocked() {
         unlocked = true
         backgroundAt = 0L
         expectingReturn = false
+        closedByBack = false
     }
 
     /** Counts the guarded screens on screen, so the lock knows when the app went to the background (MediZonApplication). */

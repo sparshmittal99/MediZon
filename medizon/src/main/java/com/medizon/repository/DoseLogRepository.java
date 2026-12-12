@@ -28,4 +28,7 @@ public interface DoseLogRepository extends JpaRepository<DoseLog, Long> {
     Optional<DoseLog> findFirstByPlanOrderByScheduledAtAsc(MedicationPlan plan);
     List<DoseLog> findByPlanAndScheduledAtAfter(MedicationPlan plan, LocalDateTime after);
     List<DoseLog> findByStatusAndScheduledAtBetween(DoseStatus status, LocalDateTime from, LocalDateTime to);
+    /** Every dose of these medicines in a period, oldest first (the monthly health summary's day-by-day record). */
+    List<DoseLog> findByPlanInAndScheduledAtBetweenOrderByScheduledAtAsc(java.util.Collection<MedicationPlan> plans,
+                                                                         LocalDateTime from, LocalDateTime to);
 }

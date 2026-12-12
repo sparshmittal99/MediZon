@@ -1,5 +1,6 @@
 package com.medizon.service;
 
+import com.medizon.domain.DoseLog;
 import com.medizon.domain.DoseStatus;
 import com.medizon.domain.HealthSummarySettings;
 import com.medizon.domain.MedicationPlan;
@@ -28,6 +29,7 @@ import java.time.YearMonth;
 import java.time.format.DateTimeFormatter;
 import java.util.ArrayList;
 import java.util.Collection;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -51,6 +53,10 @@ public class HealthSummaryService {
     private static final DateTimeFormatter MONTH = DateTimeFormatter.ofPattern("MMMM yyyy", Locale.ENGLISH);
     private static final DateTimeFormatter DAY = DateTimeFormatter.ofPattern("d MMM", Locale.ENGLISH);
     private static final DateTimeFormatter WHEN = DateTimeFormatter.ofPattern("EEE, d MMM yyyy 'at' h:mm a", Locale.ENGLISH);
+    private static final DateTimeFormatter WEEKDAY = DateTimeFormatter.ofPattern("EEEE", Locale.ENGLISH);
+    private static final DateTimeFormatter DATE = DateTimeFormatter.ofPattern("d MMM yyyy", Locale.ENGLISH);
+    private static final DateTimeFormatter TIME = DateTimeFormatter.ofPattern("h:mm a", Locale.ENGLISH);
+    private static final DateTimeFormatter MADE = DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a", Locale.ENGLISH);
 
     private final HealthSummarySettingsRepository settingsRepo;
     private final MemberService members;
@@ -58,6 +64,7 @@ public class HealthSummaryService {
     private final DoseLogRepository doses;
     private final OrderRepository orders;
     private final EmailService email;
+    private final HealthSummaryPdfService pdf;
     private final Map<Long, LocalDateTime> lastSample = new ConcurrentHashMap<>();
     private Clock clock = Clock.systemDefaultZone();
 
@@ -193,12 +200,29 @@ public class HealthSummaryService {
         return members.people(user).stream().filter(m -> ids.contains(m.getId())).toList();
     }
 
+    /**
+     * The email, with the full report as a PDF attached (the same numbers plus every dose, day by day) so it can be
+     * forwarded or shown to a doctor. Both are made here; only the sending is asynchronous. If the PDF can't be made,
+     * the email still goes, without it.
+     */
     private void send(User user, Report r) {
         String base = baseUrl.replaceAll("/+$", "");
         Map<String, Object> vars = Map.of("r", r, "firstName", user.getFirstName() == null ? "there" : user.getFirstName(),
                 "baseUrl", base, "plansUrl", base + "/plans", "settingsUrl", base + "/health-summary");
-        String subject = r.person() + "'s health summary for " + r.monthLabel();
-        email.sendTemplate(user.getEmail(), "MediZon: " + subject, "emails/health-summary", vars, r.toText(base));
+        String subject = "MediZon: " + r.person() + "'s health summary for " + r.monthLabel();
+        byte[] file;
+        try {
+            file = pdf.render(r);
+        } catch (Exception e) {
+            log.warn("Health summary PDF failed for {} ({}): {}", r.person(), r.monthKey(), e.getMessage());
+            email.sendTemplate(user.getEmail(), subject, "emails/health-summary", vars, r.toText(base));
+            return;
+        }
+        Map<String, Object> withPdf = new HashMap<>(vars);
+        withPdf.put("pdfAttached", true);
+        email.sendHtmlWithAttachment(user.getEmail(), subject, email.render("emails/health-summary", withPdf),
+                r.toText(base) + "\n\nThe full report, with every dose day by day, is attached as a PDF.",
+                HealthSummaryPdfService.fileName(r), file, "application/pdf");
     }
 
     // ------------------------------------------------------------------ the report
@@ -214,8 +238,37 @@ public class HealthSummaryService {
     /** Something ordered for them. */
     public record Bought(String date, String name, int packs, BigDecimal amount) {}
 
-    public record Report(String person, String monthLabel, List<MedLine> medicines, int taken, int skipped, int missed,
-                         List<Bought> bought, BigDecimal spent, List<String> lowSupply) {
+    /**
+     * One dose, as the dose history page shows it: the reminder time, the medicine, whether it was marked
+     * ({@code status} is taken, skipped or missed, i.e. never marked) and when.
+     */
+    public record DoseRow(String time, String medicine, String dose, String status, String markedAt) {
+        public String statusLabel() {
+            return switch (status) {
+                case "taken" -> "Taken";
+                case "skipped" -> "Skipped";
+                default -> "Not marked";
+            };
+        }
+    }
+
+    /** One day's doses, oldest first. */
+    public record Day(String weekday, String date, List<DoseRow> doses) {
+        public long count(String status) { return doses.stream().filter(d -> d.status().equals(status)).count(); }
+    }
+
+    /**
+     * One person's month. {@code monthKey} is "2026-11"; {@code days} holds every dose of the month for the PDF;
+     * {@code madeAt} is when the report was put together.
+     */
+    public record Report(String person, String monthLabel, String monthKey, List<MedLine> medicines, int taken,
+                         int skipped, int missed, List<Bought> bought, BigDecimal spent, List<String> lowSupply,
+                         List<Day> days, String madeAt) {
+        /** A report without the day-by-day record. */
+        public Report(String person, String monthLabel, List<MedLine> medicines, int taken, int skipped, int missed,
+                      List<Bought> bought, BigDecimal spent, List<String> lowSupply) {
+            this(person, monthLabel, "", medicines, taken, skipped, missed, bought, spent, lowSupply, List.of(), "");
+        }
         public int total() { return taken + skipped + missed; }
         public Integer percent() { return total() == 0 ? null : Math.round(taken * 100f / total()); }
         public boolean isEmpty() { return medicines.isEmpty() && bought.isEmpty(); }
@@ -262,6 +315,7 @@ public class HealthSummaryService {
 
         List<MedLine> lines = new ArrayList<>();
         List<String> low = new ArrayList<>();
+        List<MedicationPlan> listed = new ArrayList<>();
         int taken = 0, skipped = 0, missed = 0;
         for (MedicationPlan p : plans.findByMember(member)) {
             int t = (int) doses.countByPlanAndStatusAndScheduledAtBetween(p, DoseStatus.TAKEN, from, toIncl);
@@ -282,6 +336,7 @@ public class HealthSummaryService {
                 }
             }
             lines.add(new MedLine(p.getMedicineName(), p.getDoseLabel(), p.getScheduleLabel(), t, s, m, supply, runningLow));
+            listed.add(p);
             taken += t;
             skipped += s;
             missed += m;
@@ -307,6 +362,38 @@ public class HealthSummaryService {
             bought.add(new Bought(i.getOrder().getCreatedAt().format(DAY), i.getMedicineName(), packs, amount));
             spent = spent.add(amount);
         }
-        return new Report(member.getName(), month.format(MONTH), lines, taken, skipped, missed, bought, spent, low);
+        return new Report(member.getName(), month.format(MONTH), month.toString(), lines, taken, skipped, missed, bought,
+                spent, low, days(listed, from, toIncl), LocalDateTime.now(clock).format(MADE));
+    }
+
+    /** Every dose of the month, grouped by day, oldest first; same wording as the dose history page. */
+    private List<Day> days(List<MedicationPlan> listed, LocalDateTime from, LocalDateTime to) {
+        if (listed.isEmpty()) return List.of();
+        Map<Long, MedicationPlan> byId = new HashMap<>();
+        listed.forEach(p -> byId.put(p.getId(), p));
+        List<Day> days = new ArrayList<>();
+        LocalDate current = null;
+        List<DoseRow> rows = null;
+        for (DoseLog l : doses.findByPlanInAndScheduledAtBetweenOrderByScheduledAtAsc(listed, from, to)) {
+            LocalDate day = l.getScheduledAt().toLocalDate();
+            if (!day.equals(current)) {
+                current = day;
+                rows = new ArrayList<>();
+                days.add(new Day(day.format(WEEKDAY), day.format(DATE), rows));
+            }
+            MedicationPlan p = byId.getOrDefault(l.getPlan().getId(), l.getPlan());
+            String status = switch (l.getStatus()) {
+                case TAKEN -> "taken";
+                case SKIPPED -> "skipped";
+                default -> "missed";
+            };
+            String markedAt = null;
+            LocalDateTime at = l.getRespondedAt();
+            if (at != null && !status.equals("missed")) {
+                markedAt = at.format(TIME) + (at.toLocalDate().equals(day) ? "" : ", " + at.format(DAY));
+            }
+            rows.add(new DoseRow(l.getScheduledAt().format(TIME), p.getMedicineName(), p.getDoseLabel(), status, markedAt));
+        }
+        return days;
     }
 }

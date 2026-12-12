@@ -45,6 +45,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.content.FileProvider
 import androidx.core.splashscreen.SplashScreen.Companion.installSplashScreen
 import androidx.core.view.WindowCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import android.animation.ValueAnimator
 import android.animation.ArgbEvaluator
 import android.net.Network
@@ -111,6 +113,7 @@ class MainActivity : AppCompatActivity() {
     private lateinit var retryButton: Button
     private lateinit var splashView: View
     private lateinit var lockView: View
+    private lateinit var lockCard: View
 
     // App lock: the phone's unlock prompt is up
     private var unlocking = false
@@ -241,7 +244,8 @@ class MainActivity : AppCompatActivity() {
         retryButton = findViewById(R.id.retryButton)
         splashView = findViewById(R.id.splash)
         lockView = findViewById(R.id.lockView)
-        findViewById<Button>(R.id.unlockButton).setOnClickListener { askToUnlock() }
+        lockCard = findViewById(R.id.lockCard)
+        findViewById<View>(R.id.unlockButton).setOnClickListener { askToUnlock() }
 
         // Status bar dark green with light icons; nav bar stays dark green until the splash is gone.
         window.statusBarColor = ContextCompat.getColor(this, R.color.mz_header)
@@ -319,36 +323,74 @@ class MainActivity : AppCompatActivity() {
 
     // ---------------------------------------------------------------- app lock
 
+    private val locked get() = lockView.visibility == View.VISIBLE
+
     /** App lock on and the app was away long enough (or just started): cover the page and ask for the phone's unlock. */
     private fun checkLock() {
         if (Build.VERSION.SDK_INT >= 33) setRecentsScreenshotEnabled(!AppLock.isOn(this))
-        if (!AppLock.needsUnlock(this)) { lockView.visibility = View.GONE; return }
+        if (!AppLock.needsUnlock(this)) { if (locked) hideLock(); return }
         if (!AppLock.phoneIsSecure(this)) {
             // The phone's screen lock was removed: nothing left to unlock with, so the lock turns itself off
             AppLock.setOn(this, false)
-            lockView.visibility = View.GONE
+            if (locked) hideLock()
             toast("App lock turned off: this phone no longer has a screen lock")
             return
         }
-        lockView.visibility = View.VISIBLE
+        showLock()
         askToUnlock()
+    }
+
+    /** The start screen, full screen: no status or navigation bar, so nothing of the page (or its colours) shows. */
+    private fun showLock() {
+        statusAnimator?.cancel()
+        lockView.alpha = 1f
+        lockView.visibility = View.VISIBLE
+        lockCard.visibility = View.GONE
+        val header = ContextCompat.getColor(this, R.color.mz_header)
+        window.statusBarColor = header
+        window.navigationBarColor = header
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            hide(WindowInsetsCompat.Type.systemBars())
+        }
+    }
+
+    private fun hideLock() {
+        WindowCompat.getInsetsController(window, window.decorView).show(WindowInsetsCompat.Type.systemBars())
+        if (splashDone) {
+            window.statusBarColor = pageStatusColor ?: ContextCompat.getColor(this, R.color.mz_header)
+            applyNavBar()
+        }
+        lockView.animate().alpha(0f).setDuration(180).withEndAction {
+            lockView.visibility = View.GONE
+            lockView.alpha = 1f
+        }.start()
     }
 
     private fun askToUnlock() {
         if (unlocking) return
         unlocking = true
+        lockCard.visibility = View.GONE
         AppLock.prompt(this, "Unlock MediZon", "Use your fingerprint or screen lock") { ok, error ->
             unlocking = false
             if (ok) {
                 AppLock.markUnlocked()
-                lockView.animate().alpha(0f).setDuration(180).withEndAction {
-                    lockView.visibility = View.GONE
-                    lockView.alpha = 1f
-                }.start()
-            } else if (error != null) {
-                toast(error.toString())
+                hideLock()
+            } else {
+                // Closed without unlocking: the start screen stays, with the "MediZon is locked" card and its Unlock button
+                if (error != null) toast(error.toString())
+                showLockCard()
             }
         }
+    }
+
+    private fun showLockCard() {
+        if (!locked || lockCard.visibility == View.VISIBLE) return
+        lockCard.visibility = View.VISIBLE
+        if (AppSettings.reduceMotion(this)) return
+        lockCard.alpha = 0f
+        lockCard.translationY = 48 * resources.displayMetrics.density
+        lockCard.animate().alpha(1f).translationY(0f).setDuration(220).start()
     }
 
     // ---------------------------------------------------------------- splash
@@ -379,8 +421,10 @@ class MainActivity : AppCompatActivity() {
     private fun dismissSplash() {
         if (splashDone) return
         splashDone = true
-        applyNavBar()
-        setPageStatusColor(pageStatusColor)
+        if (!locked) {
+            applyNavBar()
+            setPageStatusColor(pageStatusColor)
+        }
         splashView.animate().alpha(0f).setDuration(200).withEndAction {
             splashView.visibility = View.GONE
             askNotificationsOnFirstRun()
@@ -735,15 +779,18 @@ class MainActivity : AppCompatActivity() {
     private fun setupBack() {
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
-                if (lockView.visibility == View.VISIBLE) {
-                    moveTaskToBack(true)
+                if (locked) {
+                    finish()
                 } else if (popupContainer != null) {
                     closePopup()
                 } else if (webView.canGoBack()) {
                     hideError()
                     webView.goBack()
                 } else {
-                    moveTaskToBack(true)
+                    // Leaving with Back closes the app: the next open starts fresh on the home page, without asking
+                    // to unlock again (App lock asks after the phone clears the app from memory)
+                    AppLock.closedWithBack()
+                    finish()
                 }
             }
         })
@@ -1024,6 +1071,7 @@ class MainActivity : AppCompatActivity() {
         val accent = ContextCompat.getColor(this, R.color.mz_accent)
         progress.indeterminateTintList = ColorStateList.valueOf(accent)
         statusAnimator?.cancel()
+        if (locked) return   // the lock screen keeps its own green
         window.statusBarColor = pageStatusColor ?: ContextCompat.getColor(this, R.color.mz_header)
         if (splashDone) applyNavBar()
     }
@@ -1034,7 +1082,7 @@ class MainActivity : AppCompatActivity() {
      */
     fun setPageStatusColor(color: Int?) {
         pageStatusColor = color
-        if (!splashDone) return   // the splash keeps its own green; dismissSplash() applies this
+        if (!splashDone || locked) return   // the splash and the lock screen keep their own green; applied when they go
         val target = color ?: ContextCompat.getColor(this, R.color.mz_header)
         val from = window.statusBarColor
         statusAnimator?.cancel()

@@ -101,7 +101,9 @@ Open them from the site's "App settings" entry (`MediZonApp.openSettings()`).
 - **Appearance:** Dark mode (off by default), or "Match phone setting". The website reads this via `MediZonApp.theme()` and can change it via `MediZonApp.setTheme()`.
 - **Security: App lock** (off by default, `AppLock.kt`). It uses the phone's own fingerprint, face or screen lock (PIN, pattern or password), and needs a screen lock on the phone to be turned on.
   - Turning it on or off asks for that unlock first.
-  - When it's on, MediZon locks on every fresh start and after 30 s in the background.
+  - When it's on, MediZon locks when it starts after the phone cleared it from memory, and after 30 s in the background (Home, another app).
+  - Closing it with Back and opening it again doesn't ask (Back closes the app, so it opens fresh on the home page).
+  - The lock screen is the start screen, full screen. If the unlock prompt is closed, a "MediZon is locked" card with an Unlock button appears.
   - Coming back from the camera, file picker, voice input, print, Google sign-in or a UPI/payment app doesn't lock (up to 10 min away).
   - Dose alarms ring and can be answered without unlocking. Recents shows no preview of the page (Android 13+).
   - If the phone's screen lock is removed, App lock turns itself off.

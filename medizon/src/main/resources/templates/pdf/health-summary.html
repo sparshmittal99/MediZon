@@ -1,0 +1,182 @@
+<!DOCTYPE html>
+<!--
+  The monthly report summary PDF (HealthSummaryPdfService), attached to the health summary email so it can be shared:
+  the patient's medicines and every dose of the month, day by day, as the dose history page shows them. No branding and
+  no orders: it's the patient's record, for a doctor or family. Plain tables: the PDF renderer
+  only understands CSS 2.1, and the markup must be well-formed XML.
+-->
+<html xmlns:th="http://www.thymeleaf.org">
+<head>
+    <meta charset="UTF-8"/>
+    <title th:text="'Monthly report summary, ' + ${r.person()}">Monthly report summary</title>
+    <style>
+        @page {
+            size: A4; margin: 14mm 12mm 16mm;
+            @bottom-right { content: "Page " counter(page) " of " counter(pages); font-family: 'Figtree', 'Noto Sans', sans-serif; font-size: 8pt; color: #7B908A; }
+        }
+        * { box-sizing: border-box; }
+        body { margin: 0; font-family: 'Figtree', 'Noto Sans', sans-serif; font-size: 10pt; line-height: 1.45; color: #17302A; }
+        table { border-collapse: collapse; width: 100%; }
+        td, th { vertical-align: top; padding: 0; }
+        p { margin: 0; }
+        .muted { color: #5B716A; }
+        .small { font-size: 8.8pt; }
+        .b { font-weight: 700; }
+        .r { text-align: right; }
+        .c { text-align: center; }
+        .nowrap { white-space: nowrap; }
+
+        .title { font-size: 17pt; font-weight: 800; line-height: 1.2; letter-spacing: .3pt; margin: 0 0 4pt; }
+        .patient { font-size: 11pt; }
+        .head { border-bottom: 1.5pt solid #17302A; padding-bottom: 10pt; }
+
+        h2 { margin: 18pt 0 6pt; font-size: 9.4pt; line-height: 1.2; font-weight: 700; letter-spacing: .56pt; text-transform: uppercase; color: #5B716A; }
+        
+        .stats { margin-top: 12pt; table-layout: fixed; }
+        .stats td { padding: 0 4pt; }
+        .stats td.first { padding-left: 0; }
+        .stats td.last { padding-right: 0; }
+        .stat { border: .75pt solid #D3E3DB; background-color: #F6F9F7; padding: 8pt 10pt; }
+        .stat.hero { background-color: #E6F2EC; border-color: #BFE6D3; }
+        .stat .k { font-size: 8pt; font-weight: 700; letter-spacing: .5pt; text-transform: uppercase; color: #5B716A; }
+        .stat .v { font-size: 17pt; font-weight: 800; line-height: 1.25; }
+        .stat.hero .v { color: #0E6B57; }
+        .stat .n { font-size: 8.6pt; color: #5B716A; }
+
+        .note { margin-top: 12pt; padding: 8pt 10pt; background-color: #FDF1DE; border: .75pt solid #F3CF96; color: #6B4100; }
+
+        .grid { font-size: 9.4pt; -fs-table-paginate: paginate; }
+        .grid th { padding: 5pt 6pt; background-color: #FAFCFB; border-bottom: .75pt solid #D3E3DB; font-size: 8.6pt; font-weight: 600; color: #5B716A; text-align: left; white-space: nowrap; }
+        .grid td { padding: 5pt 6pt; border-bottom: .75pt solid #E6EEEA; }
+        .grid th.r, .grid td.r { text-align: right; }
+        .grid th.c, .grid td.c { text-align: center; }
+        .grid tr { page-break-inside: avoid; }
+        .grid tbody.day { page-break-inside: avoid; }
+        .grid tbody.day tr.first td { border-top: 1pt solid #BFD3C9; }
+        .grid td.date { width: 20%; border-bottom: 0; }
+        .grid tbody.day tr.last td { border-bottom: 0; }
+        .grid .dname { font-weight: 700; }
+        .grid .ddate { font-size: 8.6pt; color: #5B716A; }
+        .grid .dsum { font-size: 8pt; color: #7B908A; }
+        .low { color: #9A5B00; font-weight: 600; }
+        .total td { border-bottom: 0; border-top: 1.2pt solid #17302A; font-weight: 800; }
+
+        .pill { padding: 1pt 6pt; font-size: 8.4pt; font-weight: 700; white-space: nowrap; }
+        .pill.taken { background-color: #E6F2EC; color: #0A5A48; }
+        .pill.skipped { background-color: #EEF2F0; color: #4A5E58; }
+        .pill.missed { background-color: #FDF1DE; color: #7A4A00; }
+        .blank { color: #9AABA5; }
+
+        .empty { margin-top: 14pt; padding: 12pt; background-color: #F6F9F7; color: #5B716A; }
+    </style>
+</head>
+<body>
+
+<div class="head">
+    <div class="title">Monthly Report Summary</div>
+    <div class="patient"><span class="muted">Patient:</span> <span class="b" th:text="${r.person()}">Asha Mittal</span>
+        <span class="muted" th:text="' · ' + ${r.monthLabel()}"> · November 2026</span></div>
+</div>
+
+
+<!-- Doses in four numbers -->
+<table class="stats" th:if="${r.percent() != null}">
+    <tr>
+        <td class="first"><div class="stat hero">
+            <div class="k">Doses taken</div>
+            <div class="v" th:text="${r.percent()} + '%'">92%</div>
+            <div class="n" th:text="${r.verdict()}">Excellent</div>
+        </div></td>
+        <td><div class="stat">
+            <div class="k">Taken</div>
+            <div class="v" th:text="${r.taken()}">55</div>
+            <div class="n" th:text="'of ' + ${r.total()} + ' doses'">of 60 doses</div>
+        </div></td>
+        <td><div class="stat">
+            <div class="k">Skipped</div>
+            <div class="v" th:text="${r.skipped()}">2</div>
+            <div class="n">marked skipped</div>
+        </div></td>
+        <td class="last"><div class="stat">
+            <div class="k">Not marked</div>
+            <div class="v" th:text="${r.missed()}">3</div>
+            <div class="n">reminder not answered</div>
+        </div></td>
+    </tr>
+</table>
+
+<div class="note" th:if="${!r.lowSupply().isEmpty()}">
+    <span class="b">Running low:</span> <span th:text="${#strings.listJoin(r.lowSupply(), ', ')}">Metformin</span>. Reorder soon so the course isn’t interrupted.
+</div>
+
+<!-- Each medicine -->
+<th:block th:if="${!r.medicines().isEmpty()}">
+    <h2>Medicines</h2>
+    <table class="grid">
+        <thead>
+        <tr>
+            <th>Medicine</th>
+            <th class="c">Taken</th>
+            <th class="c">Skipped</th>
+            <th class="c">Not marked</th>
+            <th class="r">Taken %</th>
+            <th>At home</th>
+        </tr>
+        </thead>
+        <tbody>
+        <tr th:each="m : ${r.medicines()}">
+            <td>
+                <div class="b" th:text="${m.name()}">Metformin</div>
+                <div class="small muted" th:text="${m.dose()} + ' · ' + ${m.schedule()}">1 tablet · Every day</div>
+            </td>
+            <td class="c" th:text="${m.taken()}">28</td>
+            <td class="c" th:text="${m.skipped()}">1</td>
+            <td class="c" th:text="${m.missed()}">1</td>
+            <td class="r b" th:text="${m.percent() != null} ? ${m.percent()} + '%' : '–'">93%</td>
+            <td th:classappend="${m.runningLow()} ? 'low' : 'muted'" th:text="${m.supply() != null} ? ${m.supply()} : '–'">20 days left</td>
+        </tr>
+        </tbody>
+    </table>
+</th:block>
+
+<!-- Every dose, day by day (as on the dose history page) -->
+<th:block th:if="${!r.days().isEmpty()}">
+    <h2>Every dose, day by day</h2>
+    <p class="small muted" style="margin-bottom: 6pt;">“Not marked” means the reminder rang but nobody marked the dose taken or skipped. Times are Indian Standard Time.</p>
+    <table class="grid">
+        <thead>
+        <tr>
+            <th>Date</th>
+            <th>Reminder time</th>
+            <th>Medicine</th>
+            <th>Dose</th>
+            <th>Status</th>
+            <th>Marked at</th>
+        </tr>
+        </thead>
+        <tbody class="day" th:each="d : ${r.days()}">
+        <tr th:each="x, st : ${d.doses()}" th:class="${(st.first ? 'first ' : '') + (st.last ? 'last' : '')}">
+            <td class="date" th:if="${st.first}" th:rowspan="${d.doses().size()}">
+                <div class="dname" th:text="${d.weekday()}">Saturday</div>
+                <div class="ddate" th:text="${d.date()}">14 Nov 2026</div>
+                <div class="dsum" th:if="${d.doses().size() > 1}"
+                     th:text="${d.count('taken')} + ' of ' + ${d.doses().size()} + ' taken'">2 of 3 taken</div>
+            </td>
+            <td class="nowrap" th:text="${x.time()}">8:00 AM</td>
+            <td th:text="${x.medicine()}">Metformin</td>
+            <td class="muted" th:text="${x.dose()}">1 tablet</td>
+            <td><span class="pill" th:classappend="${x.status()}" th:text="${x.statusLabel()}">Taken</span></td>
+            <td class="nowrap" th:if="${x.markedAt() != null}" th:text="${x.markedAt()}">8:04 AM</td>
+            <td class="blank" th:if="${x.markedAt() == null}">–</td>
+        </tr>
+        </tbody>
+    </table>
+</th:block>
+
+
+<p class="empty"
+   th:if="${r.medicines().isEmpty()}" th:text="'No medicines or dose reminders were recorded for ' + ${r.person()} + ' in ' + ${r.monthLabel()} + '.'">Nothing recorded.</p>
+
+
+</body>
+</html>
