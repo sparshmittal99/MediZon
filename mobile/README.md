@@ -63,7 +63,7 @@ Debug and release builds have the same package name but different signatures. Un
 2. On the website, go to **Admin > App updates** and upload `app\build\outputs\apk\release\app-release.apk`. Add what's new. Tick **Required update** only if old versions must stop being used.
 3. That's it. The version is read from the APK itself. The app checks when it opens (at most every 3 hours), or at once from **App settings > Check for updates**. It shows "Update available", downloads the APK, checks it, and Android's installer asks to install it. The first time, Android asks to allow MediZon to install apps ("Install unknown apps").
 
-Builds older than 1.5 can't update themselves. Inside those, the website shows a card with a **Download** button instead. Tap the "Downloaded" notification to install it. After that, updates come through the app.
+Builds older than 1.6 can't update themselves. Inside those, the website shows a card with a **Download** button instead. Tap the "Downloaded" notification to install it. After that, updates come through the app.
 
 `Updater.kt` is the app side; `AppReleaseService` and `AppReleaseController` are the server side. The APKs are kept in the uploads folder, under `android/`.
 
