@@ -58,6 +58,36 @@ class AppReleaseServiceTest {
     }
 
     @Test
+    void theBuiltApkIsSignedWithTheMediZonKey() throws Exception {
+        assumeTrue(Files.isRegularFile(BUILT), "APK not built on this machine");
+        assertThat(ApkSignatureVerifier.verify(BUILT)).containsExactly(AppReleaseService.MEDIZON_CERT);
+    }
+
+    @Test
+    void refusesAnApkChangedAfterSigning() throws Exception {
+        assumeTrue(Files.isRegularFile(BUILT), "APK not built on this machine");
+        byte[] apk = Files.readAllBytes(BUILT);
+        apk[apk.length / 2] ^= 0x01;   // inside the app's code, well before the signing block
+        AppReleaseService service = new AppReleaseService(uploads.toString());
+        assertThatThrownBy(() -> service.publish(new ByteArrayInputStream(apk), "", false))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("changed after it was signed");
+        assertThat(service.latest()).isEmpty();
+    }
+
+    @Test
+    void refusesAnApkSignedWithAnotherKey() throws Exception {
+        assumeTrue(Files.isRegularFile(BUILT), "APK not built on this machine");
+        // The real APK, but the server trusts only some other key
+        AppReleaseService service = new AppReleaseService(uploads.toString(), "AA:".repeat(31) + "AA");
+        assertThatThrownBy(() -> service.publish(new ByteArrayInputStream(Files.readAllBytes(BUILT)), "", false))
+                .isInstanceOf(BusinessException.class).hasMessageContaining("different key");
+        assertThat(service.latest()).isEmpty();
+        try (var files = Files.list(uploads.resolve("android"))) {
+            assertThat(files.toList()).isEmpty();
+        }
+    }
+
+    @Test
     void refusesFilesThatArentAnApp() throws Exception {
         AppReleaseService service = new AppReleaseService(uploads.toString());
         assertThatThrownBy(() -> service.publish(new ByteArrayInputStream("not an apk".getBytes()), "", false))

@@ -1,6 +1,7 @@
 package com.medizon.service;
 
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.stereotype.Service;
 import tools.jackson.databind.json.JsonMapper;
@@ -16,11 +17,14 @@ import java.security.DigestInputStream;
 import java.security.MessageDigest;
 import java.time.LocalDateTime;
 import java.time.format.DateTimeFormatter;
+import java.util.Arrays;
 import java.util.HexFormat;
 import java.util.Locale;
 import java.util.Optional;
+import java.util.Set;
 import java.util.UUID;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -54,8 +58,22 @@ public class AppReleaseService {
     private final Path dir;
     private final JsonMapper json = JsonMapper.builder().build();
 
-    public AppReleaseService(@Value("${medizon.upload-dir:uploads}") String uploads) {
+    /** SHA-256 of the MediZon release key's certificate (mobile/README.md): the only signer an update may have. */
+    public static final String MEDIZON_CERT = "f4ec35969e76c6d1d696fb4b06040f47459b8f19aa45a8d9f96968b851f67149";
+    private final Set<String> trustedCerts;
+
+    @Autowired
+    public AppReleaseService(@Value("${medizon.upload-dir:uploads}") String uploads,
+                             @Value("${medizon.app.signing-certs:" + MEDIZON_CERT + "}") String trustedCerts) {
         this.dir = Paths.get(uploads).toAbsolutePath().normalize().resolve("android");
+        this.trustedCerts = Arrays.stream(trustedCerts.split(","))
+                .map(c -> c.replace(":", "").strip().toLowerCase(Locale.ROOT))
+                .filter(c -> !c.isEmpty()).collect(Collectors.toUnmodifiableSet());
+        if (this.trustedCerts.isEmpty()) throw new IllegalStateException("medizon.app.signing-certs is empty");
+    }
+
+    public AppReleaseService(String uploads) {
+        this(uploads, MEDIZON_CERT);
     }
 
     /** How long {@link #latest()} trusts what it last read: every page asks (the "Get the app" banner and footer). */
@@ -114,6 +132,19 @@ public class AppReleaseService {
             ApkManifestReader.ApkInfo info = ApkManifestReader.read(incoming);
             if (!PACKAGE.equals(info.packageName())) {
                 throw new BusinessException("That APK is a different app (" + info.packageName() + "), not MediZon.");
+            }
+            // Signed with MediZon's release key, and unchanged since: Android would refuse it as an update otherwise,
+            // and a first install from the website has nothing else to compare with
+            Set<String> signers;
+            try {
+                signers = ApkSignatureVerifier.verify(incoming);
+            } catch (ApkSignatureVerifier.Refused e) {
+                throw new BusinessException(e.getMessage());
+            }
+            if (!trustedCerts.containsAll(signers)) {
+                log.warn("App update refused: signed by {}, not the MediZon release key", signers);
+                throw new BusinessException("That APK is signed with a different key, not MediZon's release key. Only builds "
+                        + "signed with the MediZon key (mobile/keystore/medizon-release.jks) can be published.");
             }
             Optional<Release> now = read();
             if (now.isPresent() && info.versionCode() <= now.get().versionCode()) {

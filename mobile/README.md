@@ -46,7 +46,7 @@ Output:
 
 ### Signing
 
-The release build is signed with `keystore\medizon-release.jks` (alias `medizon`, store and key password `medizon123`). This is a personal-use key and the passwords are in `keystore.properties`. Both files are gitignored. **Keep the .jks file.** Android only installs an update over an existing install if it is signed with the same key. If you lose the key, uninstall the app and install again.
+The release build is signed with `keystore\medizon-release.jks` (alias `medizon`). Its passwords are only in `keystore.properties`; never write them anywhere that gets committed. Both files are gitignored. **Keep the .jks file.** Android only installs an update over an existing install if it is signed with the same key. If you lose the key, uninstall the app and install again.
 
 ## Install on the phone
 
