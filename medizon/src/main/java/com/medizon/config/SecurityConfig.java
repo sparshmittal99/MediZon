@@ -204,7 +204,7 @@ public class SecurityConfig {
                         usesTranslator(request) ? CONTENT_SECURITY_POLICY_TRANSLATED : CONTENT_SECURITY_POLICY))
                 .referrerPolicy(r -> r.policy(ReferrerPolicyHeaderWriter.ReferrerPolicy.STRICT_ORIGIN_WHEN_CROSS_ORIGIN))
                 .addHeaderWriter(new StaticHeadersWriter("Permissions-Policy",
-                        "geolocation=(self), camera=(), microphone=(), payment=(), usb=(), interest-cohort=()")))
+                        "geolocation=(self), camera=(), microphone=(), payment=(), usb=()")))
             // The JSON API answers 401 instead of sending the caller to the login page
             .exceptionHandling(ex -> ex
                 .defaultAuthenticationEntryPointFor((request, response, e) ->
