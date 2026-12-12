@@ -507,4 +507,50 @@
             };
         }
     }
+
+    // ---- App updates for builds made before the app could update itself (it has no updatesBuiltIn() then) ----
+    // A card offers the new APK; the WebView downloads it and the phone installs it from the "Downloaded"
+    // notification. Newer builds check, download and install on their own (Updater.kt), so this never shows there.
+    if (typeof app.updatesBuiltIn !== 'function') {
+        const KEY = 'mzUpdateCardHiddenUntil';
+        const hiddenUntil = Number(localStorage.getItem(KEY) || 0);
+        if (Date.now() > hiddenUntil) {
+            fetch(base + 'api/app/android/latest', { credentials: 'omit', headers: { Accept: 'application/json' } })
+                .then(r => (r.ok ? r.json() : null))
+                .then(rel => {
+                    if (!rel || !rel.url || document.querySelector('.mz-update-card')) return;
+                    const card = document.createElement('div');
+                    card.className = 'mz-update-card';
+                    card.setAttribute('role', 'dialog');
+                    card.setAttribute('aria-label', 'App update');
+                    const icon = document.createElement('span');
+                    icon.className = 'mz-update-icon';
+                    icon.innerHTML = '<i class="bi bi-arrow-down-circle-fill" aria-hidden="true"></i>';
+                    const text = document.createElement('div');
+                    text.className = 'mz-update-text';
+                    const title = document.createElement('strong');
+                    title.textContent = 'Update the MediZon app';
+                    const body = document.createElement('span');
+                    body.textContent = 'Version ' + rel.versionName + ' is ready. Download it, then tap the “Downloaded” notification to install. After this, the app updates itself.';
+                    text.append(title, body);
+                    const actions = document.createElement('div');
+                    actions.className = 'mz-update-actions';
+                    const later = document.createElement('button');
+                    later.type = 'button';
+                    later.className = 'btn btn-sm btn-link';
+                    later.textContent = 'Later';
+                    const get = document.createElement('a');
+                    get.className = 'btn btn-sm btn-primary';
+                    get.href = base.replace(/\/$/, '') + rel.url;
+                    get.textContent = 'Download';
+                    actions.append(later, get);
+                    card.append(icon, text, actions);
+                    const hide = (ms) => { localStorage.setItem(KEY, String(Date.now() + ms)); card.remove(); };
+                    later.addEventListener('click', () => hide(24 * 3600 * 1000));
+                    get.addEventListener('click', () => setTimeout(() => hide(6 * 3600 * 1000), 300));
+                    document.body.appendChild(card);
+                })
+                .catch(() => {});
+        }
+    }
 })();

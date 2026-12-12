@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('App updates')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+<div th:replace="~{fragments/layout :: adminNav}"></div>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<main class="container mz-page mz-w-page">
+    <h1 class="mz-page-title mb-2">App updates</h1>
+    <p class="small text-muted mb-4">Publish a new version of the Android app. Phones with the app find it the next time
+        MediZon opens, download it and ask to install. No Play Store needed.</p>
+
+    <!-- What's out now -->
+    <section class="mz-panel mb-4">
+        <h2 class="h6 mb-3">Out now</h2>
+        <div th:if="${release == null}" class="text-muted small">Nothing published yet. Phones keep the version they have.</div>
+        <div th:if="${release != null}">
+            <div class="d-flex flex-wrap align-items-center gap-2 mb-2">
+                <span class="fs-5 fw-bold" th:text="'MediZon ' + ${release.versionName()}">MediZon 1.5</span>
+                <span class="badge text-bg-light border" th:text="'versionCode ' + ${release.versionCode()}">versionCode 5</span>
+                <span th:if="${release.required()}" class="badge text-bg-warning">Required</span>
+            </div>
+            <div class="small text-muted mb-2">
+                <span th:text="'Published ' + ${release.publishedText()}">Published 12 Dec 2026</span> ·
+                <span th:text="${release.sizeText()}">6.4 MB</span>
+            </div>
+            <p th:if="${!#strings.isEmpty(release.notes())}" class="small mb-3" style="white-space: pre-line" th:text="${release.notes()}">Bug fixes</p>
+            <div class="d-flex flex-wrap gap-2">
+                <a class="btn btn-sm btn-outline-secondary" th:href="@{${release.url()}}"><i class="bi bi-download me-1"></i>Download APK</a>
+                <form th:action="@{/admin/app-updates/withdraw}" method="post" class="d-inline"
+                      data-mz-confirm="Phones won't be offered this version any more. Those that installed it keep it."
+                      data-mz-confirm-title="Withdraw this update?" data-mz-confirm-ok="Withdraw">
+                    <button type="submit" class="btn btn-sm btn-outline-danger"><i class="bi bi-x-circle me-1"></i>Withdraw</button>
+                </form>
+            </div>
+        </div>
+    </section>
+
+    <!-- Publish a new one -->
+    <form class="mz-panel mb-4" th:action="@{/admin/app-updates}" data-mz-app-update>
+        <h2 class="h6 mb-3">Publish a new version</h2>
+        <div class="mb-3">
+            <label class="form-label small" for="apkFile">Signed release APK</label>
+            <input class="form-control" type="file" id="apkFile" accept=".apk,application/vnd.android.package-archive" required>
+            <div class="form-text">From <code>mobile\app\build\outputs\apk\release\app-release.apk</code>. Raise
+                <code>versionCode</code> in <code>mobile/app/build.gradle.kts</code> for every new version; it's read
+                from the file, and it must be higher than the one out now. Sign with the same key, or phones can't install it.</div>
+        </div>
+        <div class="mb-3">
+            <label class="form-label small" for="apkNotes">What's new <span class="text-muted fw-normal">(optional)</span></label>
+            <textarea class="form-control" id="apkNotes" rows="3" maxlength="1000"
+                      placeholder="Price history on every product. App lock in App settings."></textarea>
+            <div class="form-text">Shown to people when the update is offered.</div>
+        </div>
+        <div class="form-check mb-3">
+            <input class="form-check-input" type="checkbox" id="apkRequired">
+            <label class="form-check-label" for="apkRequired">Required update</label>
+            <div class="form-text">People can't skip it: the app asks to update before it can be used.</div>
+        </div>
+        <div class="progress mb-3 d-none" role="progressbar" aria-label="Upload progress" data-mz-app-update-progress>
+            <div class="progress-bar" style="width: 0%"></div>
+        </div>
+        <div class="alert d-none small" role="status" data-mz-app-update-result></div>
+        <button type="submit" class="btn btn-primary"><i class="bi bi-cloud-arrow-up me-1"></i>Publish update</button>
+    </form>
+</main>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script th:src="@{/js/app-updates.js}" defer></script>
+</body>
+</html>

@@ -20,6 +20,8 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
+    <!-- App updates from the website (Updater.kt): Android still asks the user before installing -->
+    <uses-permission android:name="android.permission.REQUEST_INSTALL_PACKAGES" />
     <!-- Only needed on Android 8/9 for DownloadManager to save into the public Downloads folder. -->
     <uses-permission
         android:name="android.permission.WRITE_EXTERNAL_STORAGE"
@@ -138,6 +140,11 @@
 
         <receiver
             android:name=".AlarmActionReceiver"
+            android:exported="false" />
+
+        <!-- Android's installer reports back on an app update (Updater.kt) -->
+        <receiver
+            android:name=".UpdateInstallReceiver"
             android:exported="false" />
 
         <receiver

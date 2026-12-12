@@ -282,3 +282,22 @@ html[data-theme="dark"] .mz-coupon-all:active { background: #1D2A26; }
 /* Its page: cards edge to edge with the app's rounded look */
 .mz-ph-card, .mz-ph-stat { border-color: transparent; box-shadow: 0 1px 3px rgba(23, 48, 42, .06); }
 html[data-theme="dark"] .mz-ph-btn { box-shadow: 0 3px 12px rgba(0, 0, 0, .45); }
+
+/* App update card for older app builds (app.js): above the bottom of the screen, like a snackbar */
+.mz-update-card {
+    position: fixed; left: .75rem; right: .75rem; bottom: calc(.75rem + env(safe-area-inset-bottom, 0px)); z-index: 1080;
+    display: flex; flex-wrap: wrap; align-items: flex-start; gap: .75rem; padding: 1rem;
+    background: #fff; color: #17302A; border-radius: 1rem; box-shadow: 0 10px 30px rgba(11, 59, 49, .22);
+    animation: mz-update-in .25s ease-out;
+}
+.mz-update-icon { font-size: 1.6rem; line-height: 1; color: #0E6B57; }
+.mz-update-text { flex: 1 1 0; min-width: 0; display: flex; flex-direction: column; gap: .15rem; font-size: .875rem; }
+.mz-update-text strong { font-size: 1rem; }
+.mz-update-text span { color: #5B716A; }
+.mz-update-actions { flex-basis: 100%; display: flex; justify-content: flex-end; gap: .5rem; }
+html[data-theme="dark"] .mz-update-card { background: var(--mz-surface, #17221F); color: #E6EEEA; }
+html[data-theme="dark"] .mz-update-text span { color: #9FB3AC; }
+html[data-theme="dark"] .mz-update-icon { color: #2FAE87; }
+body:has(.mz-tabbar) .mz-update-card { bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); }
+@keyframes mz-update-in { from { transform: translateY(1rem); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .mz-update-card { animation: none; } }

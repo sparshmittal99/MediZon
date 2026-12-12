@@ -1,0 +1,160 @@
+package com.medizon.service;
+
+import lombok.extern.slf4j.Slf4j;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.stereotype.Service;
+import tools.jackson.databind.json.JsonMapper;
+
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.OutputStream;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
+import java.security.DigestInputStream;
+import java.security.MessageDigest;
+import java.time.LocalDateTime;
+import java.time.format.DateTimeFormatter;
+import java.util.HexFormat;
+import java.util.Locale;
+import java.util.Optional;
+import java.util.UUID;
+import java.util.regex.Pattern;
+import java.util.stream.Stream;
+
+/**
+ * Android app updates without the Play Store. The admin uploads a signed APK (Admin > App updates); it's kept with the
+ * other uploads (android/medizon-5.apk) along with android/latest.json, which says what the newest version is. The app
+ * asks {@code /api/app/android/latest} and, when there's something newer than itself, downloads and installs it.
+ * The version is read from the APK itself, and it must be higher than the one already published.
+ */
+@Slf4j
+@Service
+public class AppReleaseService {
+
+    public static final String PACKAGE = "in.medizon.app";
+    /** Largest APK accepted. */
+    public static final long MAX_BYTES = 100L * 1024 * 1024;
+    public static final String DOWNLOAD_PATH = "/app/android/";
+    private static final Pattern FILE = Pattern.compile("medizon-\\d{1,9}\\.apk");
+    private static final DateTimeFormatter SHOWN = DateTimeFormatter.ofPattern("d MMM yyyy, h:mm a", Locale.ENGLISH);
+    private static final int NOTES_MAX = 1000;
+
+    /** The published version: what latest.json holds. */
+    public record Release(int versionCode, String versionName, String notes, boolean required, long size,
+                          String sha256, String file, String publishedAt) {
+        public String url() { return DOWNLOAD_PATH + file; }
+        public String sizeText() { return String.format(Locale.ENGLISH, "%.1f MB", size / 1024.0 / 1024.0); }
+        public String publishedText() {
+            try { return LocalDateTime.parse(publishedAt).format(SHOWN); } catch (Exception e) { return publishedAt; }
+        }
+    }
+
+    private final Path dir;
+    private final JsonMapper json = JsonMapper.builder().build();
+
+    public AppReleaseService(@Value("${medizon.upload-dir:uploads}") String uploads) {
+        this.dir = Paths.get(uploads).toAbsolutePath().normalize().resolve("android");
+    }
+
+    public Optional<Release> latest() {
+        Path p = dir.resolve("latest.json");
+        if (!Files.isRegularFile(p)) return Optional.empty();
+        try {
+            Release r = json.readValue(p.toFile(), Release.class);
+            return Files.isRegularFile(dir.resolve(r.file())) ? Optional.of(r) : Optional.empty();
+        } catch (Exception e) {
+            log.warn("App update info unreadable: {}", e.getMessage());
+            return Optional.empty();
+        }
+    }
+
+    /** The APK file for a download link, or empty for any other name. */
+    public Optional<Path> apk(String name) {
+        if (name == null || !FILE.matcher(name).matches()) return Optional.empty();
+        Path p = dir.resolve(name).normalize();
+        return p.startsWith(dir) && Files.isRegularFile(p) ? Optional.of(p) : Optional.empty();
+    }
+
+    /**
+     * Publishes the APK in {@code body} (the upload, read up to {@link #MAX_BYTES}). It must be MediZon's app with a
+     * higher version than the one out now. The previous APK is kept for phones still downloading it; older ones go.
+     */
+    public synchronized Release publish(InputStream body, String notes, boolean required) {
+        try {
+            Files.createDirectories(dir);
+        } catch (IOException e) {
+            throw new BusinessException("The update couldn't be saved. Try again.");
+        }
+        Path incoming = dir.resolve(".incoming-" + UUID.randomUUID() + ".apk");
+        try {
+            MessageDigest sha = MessageDigest.getInstance("SHA-256");
+            long size;
+            try (InputStream in = new DigestInputStream(body, sha); OutputStream out = Files.newOutputStream(incoming)) {
+                size = copyLimited(in, out);
+            }
+            if (size == 0) throw new BusinessException("Choose the APK file to upload.");
+
+            ApkManifestReader.ApkInfo info = ApkManifestReader.read(incoming);
+            if (!PACKAGE.equals(info.packageName())) {
+                throw new BusinessException("That APK is a different app (" + info.packageName() + "), not MediZon.");
+            }
+            Optional<Release> now = latest();
+            if (now.isPresent() && info.versionCode() <= now.get().versionCode()) {
+                throw new BusinessException("Version " + info.versionName() + " (" + info.versionCode() + ") isn't newer than "
+                        + now.get().versionName() + " (" + now.get().versionCode() + "), which is out now. Raise versionCode in "
+                        + "mobile/app/build.gradle.kts and build again.");
+            }
+
+            String file = "medizon-" + info.versionCode() + ".apk";
+            Files.move(incoming, dir.resolve(file), StandardCopyOption.REPLACE_EXISTING);
+            String cleanNotes = notes == null ? "" : notes.strip();
+            if (cleanNotes.length() > NOTES_MAX) cleanNotes = cleanNotes.substring(0, NOTES_MAX);
+            Release r = new Release(info.versionCode(), info.versionName(), cleanNotes, required, size,
+                    HexFormat.of().formatHex(sha.digest()), file, LocalDateTime.now().withNano(0).toString());
+
+            Path tmp = dir.resolve(".latest-" + UUID.randomUUID() + ".json");
+            json.writeValue(tmp.toFile(), r);
+            Files.move(tmp, dir.resolve("latest.json"), StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+            removeOld(file, now.map(Release::file).orElse(null));
+            log.info("Android app {} ({}) published, {} bytes{}", r.versionName(), r.versionCode(), size, required ? ", required" : "");
+            return r;
+        } catch (BusinessException e) {
+            throw e;
+        } catch (Exception e) {
+            log.warn("App update upload failed: {}", e.getMessage());
+            throw new BusinessException("The update couldn't be saved. Try again.");
+        } finally {
+            try { Files.deleteIfExists(incoming); } catch (IOException ignored) { }
+        }
+    }
+
+    /** Stops offering the update (phones keep what they have). The file stays until the next one is published. */
+    public synchronized void withdraw() {
+        try {
+            Files.deleteIfExists(dir.resolve("latest.json"));
+        } catch (IOException e) {
+            throw new BusinessException("Couldn't withdraw the update. Try again.");
+        }
+    }
+
+    private static long copyLimited(InputStream in, OutputStream out) throws IOException {
+        byte[] buf = new byte[64 * 1024];
+        long total = 0;
+        for (int n; (n = in.read(buf)) != -1; ) {
+            total += n;
+            if (total > MAX_BYTES) throw new BusinessException("That file is too big for an app update (100 MB at most).");
+            out.write(buf, 0, n);
+        }
+        return total;
+    }
+
+    private void removeOld(String keep, String previous) {
+        try (Stream<Path> files = Files.list(dir)) {
+            files.filter(p -> FILE.matcher(p.getFileName().toString()).matches())
+                    .filter(p -> !p.getFileName().toString().equals(keep) && !p.getFileName().toString().equals(previous))
+                    .forEach(p -> { try { Files.deleteIfExists(p); } catch (IOException ignored) { } });
+        } catch (IOException ignored) { }
+    }
+}

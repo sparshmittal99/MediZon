@@ -29,6 +29,10 @@ class Bridge(private val activity: MainActivity) {
     @JavascriptInterface
     fun version(): String = if (trusted()) "1.0" else ""
 
+    /** This build updates itself (Updater): the website doesn't offer the APK download card (app.js). */
+    @JavascriptInterface
+    fun updatesBuiltIn(): Boolean = trusted()
+
     @JavascriptInterface
     fun linkedAccount(): String = if (trusted()) Store.account(app) else ""
 

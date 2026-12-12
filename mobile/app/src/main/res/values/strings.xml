@@ -45,4 +45,7 @@
     <string name="lock_title">MediZon is locked</string>
     <string name="lock_body">For your security, you can only use MediZon after unlocking it with your fingerprint or phone screen lock.</string>
     <string name="unlock">Unlock</string>
+    <string name="update_title">Update available</string>
+    <string name="update_later">Later</string>
+    <string name="update_now">Update</string>
 </resources>

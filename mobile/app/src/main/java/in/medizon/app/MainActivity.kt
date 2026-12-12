@@ -291,6 +291,7 @@ class MainActivity : AppCompatActivity() {
         super.onResume()
         foreground = true
         checkLock()
+        checkForUpdateSoon()
         webView.onResume()
         notifyPageStatus()
         applyThemeColors()
@@ -351,6 +352,13 @@ class MainActivity : AppCompatActivity() {
         askToUnlock()
     }
 
+    /** A newer app version published on the website (Updater): looked for a moment after the app opens, unlocked. */
+    private fun checkForUpdateSoon() {
+        webView.postDelayed({
+            if (!locked && foreground && !isFinishing && !isDestroyed) Updater.autoCheck(this)
+        }, 2500)
+    }
+
     private fun centreLockMark() {
         val loc = IntArray(2)
         lockView.getLocationInWindow(loc)
@@ -405,6 +413,7 @@ class MainActivity : AppCompatActivity() {
             if (ok) {
                 AppLock.markUnlocked()
                 hideLock()
+                checkForUpdateSoon()
             } else {
                 // Closed without unlocking: the start screen stays, with the "MediZon is locked" card and its Unlock button
                 promptClosedAt = SystemClock.elapsedRealtime()

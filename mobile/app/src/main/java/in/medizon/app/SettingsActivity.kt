@@ -59,6 +59,7 @@ class SettingsActivity : AppCompatActivity() {
     private lateinit var syncRow: Row
     private lateinit var alarmCheckRow: Row
     private lateinit var lockRow: Row
+    private lateinit var updateRow: Row
 
     private val ringtonePicker = registerForActivityResult(ActivityResultContracts.StartActivityForResult()) { res ->
         val data = res.data ?: return@registerForActivityResult
@@ -223,6 +224,7 @@ class SettingsActivity : AppCompatActivity() {
             open(Intent(Intent.ACTION_VIEW, Uri.parse(BuildConfig.BASE_URL)))
         }
         row("Notification settings", "Sounds and channels for MediZon") { openAppNotificationSettings() }
+        updateRow = row("Check for updates", "Version ${BuildConfig.VERSION_NAME}") { checkForUpdates() }
         row("About", "MediZon for Android · version ${BuildConfig.VERSION_NAME}", clickable = false)
     }
 
@@ -484,6 +486,18 @@ class SettingsActivity : AppCompatActivity() {
             }
             .setNegativeButton(android.R.string.cancel, null)
             .show()
+    }
+
+    private fun checkForUpdates() {
+        setSummary(updateRow, "Checking…")
+        Updater.checkNow(this) { newer, failed ->
+            setSummary(updateRow, "Version ${BuildConfig.VERSION_NAME}")
+            when {
+                failed -> toast("Couldn't check. Check the connection and try again.")
+                newer == null -> toast("You have the latest version of MediZon")
+                else -> Updater.offer(this, newer)
+            }
+        }
     }
 
     private fun turnLockOn() {

@@ -1,5 +1,6 @@
 package com.medizon.config;
 
+import com.medizon.service.AppReleaseService;
 import com.medizon.service.FileStorageService;
 import com.medizon.web.AppPageCache;
 import com.medizon.web.PhoneRequiredInterceptor;
@@ -41,18 +42,18 @@ public class WebConfig implements WebMvcConfigurer {
         registry.addInterceptor(visitInterceptor)
                 .addPathPatterns("/**")
                 .excludePathPatterns("/admin/**", "/api/**", "/error", "/css/**", "/js/**", "/images/**", "/uploads/**",
-                        FileStorageService.MEDICINE_IMAGE_PATH + "**");
+                        FileStorageService.MEDICINE_IMAGE_PATH + "**", AppReleaseService.DOWNLOAD_PATH + "**");
         // Customers without a mobile number add one first (pages only; the JSON API and sign-in pages are left alone)
         registry.addInterceptor(phoneRequired)
                 .addPathPatterns("/**")
                 .excludePathPatterns("/account/phone", "/account/secure", "/logout", "/login", "/login/**", "/oauth2/**",
                         "/api/**", "/error", "/help", "/css/**", "/js/**", "/images/**", "/fonts/**", "/uploads/**",
                         "/favicon*", "/apple-touch-icon*", "/.well-known/**", "/admin/**",
-                        FileStorageService.MEDICINE_IMAGE_PATH + "**");
+                        FileStorageService.MEDICINE_IMAGE_PATH + "**", AppReleaseService.DOWNLOAD_PATH + "**");
         // Android app: Back shows the kept page at once (pages only)
         registry.addInterceptor(appPageCache)
                 .addPathPatterns("/**")
                 .excludePathPatterns("/api/**", "/error", "/css/**", "/js/**", "/images/**", "/fonts/**", "/uploads/**",
-                        FileStorageService.MEDICINE_IMAGE_PATH + "**");
+                        FileStorageService.MEDICINE_IMAGE_PATH + "**", AppReleaseService.DOWNLOAD_PATH + "**");
     }
 }

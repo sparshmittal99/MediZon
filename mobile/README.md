@@ -57,6 +57,16 @@ Either:
 
 Debug and release builds have the same package name but different signatures. Uninstall one before installing the other.
 
+## Updating the app (no Play Store, no USB)
+
+1. Raise `versionCode` (and `versionName`) in `app/build.gradle.kts`, then build: `gradlew assembleRelease`. Sign with the same key (`keystore/medizon-release.jks`), or phones can't install it over the old version.
+2. On the website, go to **Admin > App updates** and upload `app\build\outputs\apk\release\app-release.apk`. Add what's new. Tick **Required update** only if old versions must stop being used.
+3. That's it. The version is read from the APK itself. The app checks when it opens (at most every 3 hours), or at once from **App settings > Check for updates**. It shows "Update available", downloads the APK, checks it, and Android's installer asks to install it. The first time, Android asks to allow MediZon to install apps ("Install unknown apps").
+
+Builds older than 1.5 can't update themselves. Inside those, the website shows a card with a **Download** button instead. Tap the "Downloaded" notification to install it. After that, updates come through the app.
+
+`Updater.kt` is the app side; `AppReleaseService` and `AppReleaseController` are the server side. The APKs are kept in the uploads folder, under `android/`.
+
 ## Phone settings checklist (so alarms actually ring)
 
 Sign in on the site inside the app. The page shows a banner if anything below is missing. Tap it, and the app walks you through each setting in turn. To check by hand:
