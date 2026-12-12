@@ -115,8 +115,12 @@ class MainActivity : AppCompatActivity() {
     private lateinit var lockView: View
     private lateinit var lockCard: View
 
-    // App lock: the phone's unlock prompt is up
+    private lateinit var lockMark: View
+    private lateinit var lockWordmark: View
+
+    // App lock: the phone's unlock prompt is up, and when it last closed without unlocking
     private var unlocking = false
+    private var promptClosedAt = 0L
 
     private var splashDone = false
     private var pageLoading = false
@@ -245,6 +249,11 @@ class MainActivity : AppCompatActivity() {
         splashView = findViewById(R.id.splash)
         lockView = findViewById(R.id.lockView)
         lockCard = findViewById(R.id.lockCard)
+        lockMark = findViewById(R.id.lockMark)
+        lockWordmark = findViewById(R.id.lockWordmark)
+        // Logo and name stay at the exact centre of the screen, where the start screen draws them, even while the
+        // lock screen grows to full screen as the system bars hide (no jump)
+        lockView.addOnLayoutChangeListener { _, _, _, _, _, _, _, _, _ -> centreLockMark() }
         findViewById<View>(R.id.unlockButton).setOnClickListener { askToUnlock() }
 
         // Status bar dark green with light icons; nav bar stays dark green until the splash is gone.
@@ -336,8 +345,18 @@ class MainActivity : AppCompatActivity() {
             toast("App lock turned off: this phone no longer has a screen lock")
             return
         }
+        // Still on the lock screen and the prompt just closed (or is up): keep the card, don't ask again by itself
+        if (locked && (unlocking || SystemClock.elapsedRealtime() - promptClosedAt < 1500)) return
         showLock()
         askToUnlock()
+    }
+
+    private fun centreLockMark() {
+        val loc = IntArray(2)
+        lockView.getLocationInWindow(loc)
+        val dy = window.decorView.height / 2f - (loc[1] + lockView.height / 2f)
+        lockMark.translationY = dy
+        lockWordmark.translationY = dy
     }
 
     /** The start screen, full screen: no status or navigation bar, so nothing of the page (or its colours) shows. */
@@ -346,6 +365,16 @@ class MainActivity : AppCompatActivity() {
         lockView.alpha = 1f
         lockView.visibility = View.VISIBLE
         lockCard.visibility = View.GONE
+        // "MediZon" fades in under the logo, as on the start screen
+        lockWordmark.animate().cancel()
+        if (AppSettings.reduceMotion(this)) {
+            lockWordmark.alpha = 1f
+        } else {
+            lockWordmark.alpha = 0f
+            lockWordmark.scaleX = 0.96f
+            lockWordmark.scaleY = 0.96f
+            lockWordmark.animate().alpha(1f).scaleX(1f).scaleY(1f).setStartDelay(120).setDuration(320).start()
+        }
         val header = ContextCompat.getColor(this, R.color.mz_header)
         window.statusBarColor = header
         window.navigationBarColor = header
@@ -378,6 +407,7 @@ class MainActivity : AppCompatActivity() {
                 hideLock()
             } else {
                 // Closed without unlocking: the start screen stays, with the "MediZon is locked" card and its Unlock button
+                promptClosedAt = SystemClock.elapsedRealtime()
                 if (error != null) toast(error.toString())
                 showLockCard()
             }
