@@ -54,10 +54,10 @@
                 <i class="bi bi-list"></i>
             </button>
             <a class="mz-brand" translate="no" th:href="@{/}" sec:authorize="!hasRole('STAFF')">
-                <span class="mz-mark" aria-hidden="true"><i class="bi bi-capsule"></i></span>MediZon
+                <span class="mz-mark" aria-hidden="true"><i class="mz-logo"></i></span>MediZon
             </a>
             <a class="mz-brand" translate="no" th:href="@{/admin}" sec:authorize="hasRole('STAFF')">
-                <span class="mz-mark" aria-hidden="true"><i class="bi bi-capsule"></i></span>MediZon <span class="mz-admin-badge" th:text="${me != null} ? ${me.role.label} : 'Staff'">Admin</span>
+                <span class="mz-mark" aria-hidden="true"><i class="mz-logo"></i></span>MediZon <span class="mz-admin-badge" th:text="${me != null} ? ${me.role.label} : 'Staff'">Admin</span>
             </a>
 
             <!-- Where orders go: "Select location" until one is chosen, then "Delivers to ..." (or "We don't deliver here") -->
@@ -534,7 +534,7 @@
     <div class="container mz-footer-main">
         <div class="row g-4">
             <div class="col-lg-4">
-                <a class="mz-brand mb-2" th:href="@{/}" translate="no"><span class="mz-mark" aria-hidden="true"><i class="bi bi-capsule"></i></span>MediZon</a>
+                <a class="mz-brand mb-2" th:href="@{/}" translate="no"><span class="mz-mark" aria-hidden="true"><i class="mz-logo"></i></span>MediZon</a>
                 <p class="mz-footer-tag">Medicines from a licensed pharmacy, dose reminders, and refills before you run out.</p>
                 <ul class="mz-footer-list mz-footer-contact" th:if="${seller != null}">
                     <li th:if="${!#strings.isEmpty(seller.phone)}">
@@ -846,7 +846,7 @@
             </div>
             <section class="mz-bot-panel" id="mzBotPanel" role="dialog" aria-modal="false" aria-labelledby="mzBotTitle" hidden>
                 <header class="mz-bot-head">
-                    <span class="mz-bot-avatar" aria-hidden="true"><i class="bi bi-capsule"></i></span>
+                    <span class="mz-bot-avatar" aria-hidden="true"><i class="mz-logo"></i></span>
                     <div class="flex-grow-1">
                         <h2 class="mz-bot-title" id="mzBotTitle">MediZon Assistant</h2>
                         <div class="mz-bot-status"><span class="mz-bot-dot"></span><span data-mz-bot-status>Online</span></div>
@@ -882,7 +882,7 @@
                 <button type="button" class="mz-getapp-x" data-mz-getapp-close aria-label="Close"><i class="bi bi-x-lg" aria-hidden="true"></i></button>
                 <div class="mz-getapp-grab" aria-hidden="true"></div>
                 <div class="mz-getapp-top">
-                    <span class="mz-getapp-icon" aria-hidden="true"><i class="bi bi-capsule"></i></span>
+                    <span class="mz-getapp-icon" aria-hidden="true"><i class="mz-logo"></i></span>
                     <div>
                         <span class="mz-getapp-kicker"><i class="bi bi-android2" aria-hidden="true"></i> Android app</span>
                         <h2 class="mz-getapp-title" id="mzGetAppTitle">MediZon is better in the app</h2>

@@ -12,11 +12,7 @@ import javax.imageio.ImageIO;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.RenderingHints;
-import java.awt.geom.AffineTransform;
-import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
-import java.awt.geom.Rectangle2D;
-import java.awt.geom.RoundRectangle2D;
 import java.awt.image.BufferedImage;
 import java.io.ByteArrayOutputStream;
 import java.io.InputStream;
@@ -76,32 +72,20 @@ public class InvoicePdfService {
     }
 
     /**
-     * The website header's brand mark (.mz-mark: Bootstrap's bi-capsule, white, turned -35 degrees on a green disc),
-     * drawn as a PNG because the PDF renderer can't draw icon fonts or SVG.
+     * The website's brand mark (.mz-mark: the m with its ring, white with a mint ring, on a green disc),
+     * drawn as a PNG because the PDF renderer can't draw SVG.
      */
     private static String logoDataUri() {
         try {
             int size = 192;
-            double unit = size / 32.0;   // the disc is 32 px across and the icon 16 px, as on the website
             BufferedImage img = new BufferedImage(size, size, BufferedImage.TYPE_INT_ARGB);
             Graphics2D g = img.createGraphics();
             g.setRenderingHint(RenderingHints.KEY_ANTIALIASING, RenderingHints.VALUE_ANTIALIAS_ON);
             g.setRenderingHint(RenderingHints.KEY_STROKE_CONTROL, RenderingHints.VALUE_STROKE_PURE);
             g.setColor(new Color(0x0E6B57));
             g.fill(new Ellipse2D.Double(0, 0, size, size));
-
-            // The capsule along the x axis in icon units: 18 long and 8 thick; one half solid, the other an outline
-            Area capsule = new Area(new RoundRectangle2D.Double(-9, -4, 18, 8, 8, 8));
-            Area hollow = new Area(new RoundRectangle2D.Double(-8, -3, 16, 6, 6, 6));
-            hollow.intersect(new Area(new Rectangle2D.Double(0.9, -4, 10, 8)));
-            capsule.subtract(hollow);
-
-            AffineTransform at = new AffineTransform();
-            at.translate(size / 2.0, size / 2.0);
-            at.scale(unit, unit);
-            at.rotate(Math.toRadians(-80));   // bi-capsule points up-right at 45 degrees, then 35 more
-            g.setColor(Color.WHITE);
-            g.fill(capsule.createTransformedArea(at));
+            // as on the website: the mark takes 82% of the disc
+            BrandMark.paint(g, size / 2.0, size / 2.0, size / 2.0 * 0.81, Color.WHITE, new Color(0x7CE0B4));
             g.dispose();
 
             ByteArrayOutputStream png = new ByteArrayOutputStream();

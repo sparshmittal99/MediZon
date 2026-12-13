@@ -95,8 +95,10 @@ body *::-webkit-scrollbar { display: none; }
 .mz-brand:hover { color: var(--mz-ink); }
 .mz-mark {
     width: 2rem; height: 2rem; border-radius: 50%; background: var(--mz-green); color: #fff;
-    display: inline-flex; align-items: center; justify-content: center; font-size: 1rem; transform: rotate(-35deg);
+    display: inline-flex; align-items: center; justify-content: center; font-size: 1rem;
 }
+/* The brand mark (an m with a ring round it): white with a mint ring on green, green on white (images/mark-*.svg) */
+.mz-logo { display: block; flex: none; width: 82%; height: 82%; background: url("../images/mark-white.svg") center / contain no-repeat; }
 
 .mz-loc-modal .modal-body { padding-top: 1rem; }
 .mz-loc-option { display: flex; align-items: center; gap: .8rem; width: 100%; padding: .75rem .9rem; margin-bottom: .5rem; text-align: left;
@@ -968,6 +970,7 @@ html[data-motion="reduce"] .mz-zoomable img, html[data-motion="reduce"] .mz-zoom
 .mz-nav-row { display: flex; align-items: center; gap: .5rem .9rem; }
 .mz-nav .mz-brand { flex: none; color: #fff; text-decoration: none; }
 .mz-nav .mz-mark { background: #fff; color: var(--mz-green); }
+.mz-nav .mz-mark .mz-logo { background-image: url("../images/mark-green.svg"); }
 .mz-admin-badge { font-size: .7rem; font-weight: 700; letter-spacing: 0; padding: .15rem .45rem; border-radius: .35rem; background: rgba(255,255,255,.16); }
 .mz-burger { flex: none; border: 0; background: none; color: #fff; font-size: 1.7rem; line-height: 1; padding: .1rem .2rem; margin-left: -.3rem; }
 
@@ -1256,7 +1259,7 @@ body.mz-home { background: #EAF1ED; }
 .mz-getapp-icon { flex: none; width: 3.4rem; height: 3.4rem; border-radius: 1rem; display: flex; align-items: center; justify-content: center;
     color: #fff; font-size: 1.55rem; background: linear-gradient(145deg, #17977A 0%, #0E6B57 45%, #0B3B31 100%);
     box-shadow: 0 8px 18px rgba(14, 107, 87, .35), inset 0 1px 0 rgba(255, 255, 255, .25); }
-.mz-getapp-icon i { transform: rotate(-35deg); }
+.mz-getapp-icon .mz-logo { width: 78%; height: 78%; }
 .mz-getapp-kicker { display: inline-flex; align-items: center; gap: .3rem; font-size: .72rem; font-weight: 700; letter-spacing: .06em;
     text-transform: uppercase; color: var(--mz-green); }
 .mz-getapp-kicker i { font-size: .9rem; }

@@ -27,7 +27,7 @@
     <article class="mz-invoice" aria-label="Tax invoice">
         <header class="mz-invoice-head">
             <div>
-                <div class="mz-brand mb-1"><span class="mz-mark" aria-hidden="true"><i class="bi bi-capsule"></i></span><span th:text="${s.name}">MediZon</span></div>
+                <div class="mz-brand mb-1"><span class="mz-mark" aria-hidden="true"><i class="mz-logo"></i></span><span th:text="${s.name}">MediZon</span></div>
                 <div class="small" th:if="${!#strings.isEmpty(s.address)}" th:text="${s.address}"></div>
                 <div class="small" th:if="${!#strings.isEmpty(s.state)}"
                      th:text="'State: ' + ${s.state} + (${s.stateCode} != null ? ' (' + ${s.stateCode} + ')' : '')"></div>
