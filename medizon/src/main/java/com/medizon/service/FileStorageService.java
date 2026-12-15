@@ -43,10 +43,13 @@ public class FileStorageService {
 
     private final Path root;
     private final Path imageRoot;
+    /** The published Android app (AppReleaseService): kept until a newer version replaces it, never cleaned up. */
+    private final Path appRoot;
 
     public FileStorageService(@Value("${medizon.upload-dir:uploads}") String dir) throws IOException {
         this.root = Paths.get(dir).toAbsolutePath().normalize();
         this.imageRoot = root.resolve("medicine-images");
+        this.appRoot = root.resolve("android");
         Files.createDirectories(imageRoot);
     }
 
@@ -153,12 +156,13 @@ public class FileStorageService {
 
     /**
      * Stored names of private uploads (prescriptions, return and ticket photos) last written before the cutoff.
-     * Medicine images are public catalogue photos and never listed.
+     * Medicine images are public catalogue photos and the published Android app is not a private upload: neither is listed.
      */
     public List<String> privateFilesOlderThan(Instant cutoff) throws IOException {
         try (var paths = Files.walk(root)) {
             return paths.filter(Files::isRegularFile)
                     .filter(f -> !f.startsWith(imageRoot))
+                    .filter(f -> !f.startsWith(appRoot))
                     .filter(f -> {
                         try { return Files.getLastModifiedTime(f).toInstant().isBefore(cutoff); }
                         catch (IOException e) { return false; }
