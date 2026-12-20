@@ -93,4 +93,14 @@ class UploadCleanupTest {
         assertThrows(RuntimeException.class, () -> cleanup.run(now));
         assertTrue(Files.exists(old));
     }
+
+    @Test
+    void neverDeletesThePublishedAndroidApp() throws Exception {
+        Path apk = file("android/medizon-8.apk", Duration.ofDays(30));
+        Path latest = file("android/latest.json", Duration.ofDays(30));
+
+        assertEquals(0, cleanup.run(now));
+        assertTrue(Files.exists(apk));
+        assertTrue(Files.exists(latest));
+    }
 }

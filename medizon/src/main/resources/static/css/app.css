@@ -127,7 +127,8 @@ html .mz-search .form-control, html .mz-search .form-control:focus, html .mz-sea
 html[data-theme="dark"] .mz-search .form-control, html[data-theme="dark"] .mz-search .form-control:focus {
     background: transparent; color: #17302A; padding-left: .15rem; padding-right: .25rem; }
 html .mz-search .form-control::placeholder, html[data-theme="dark"] .mz-search .form-control::placeholder { color: #6B7F78; }
-.mz-search .mz-search-go, .mz-search .mz-search-mic { width: 2.6rem; font-size: 1.1rem; }
+.mz-search .mz-search-go, .mz-search .mz-search-mic, .mz-search .mz-search-cam { width: 2.6rem; font-size: 1.1rem; }
+.mz-search .mz-search-cam { padding: 0; font-size: 1.2rem; }
 .mz-search .mz-search-go { padding-left: .35rem; }
 .mz-search .mz-search-mic { padding-right: .35rem; font-size: 1.2rem; }
 html .mz-search button, html .mz-search button:hover, html .mz-search button:active, html .mz-search button:focus,

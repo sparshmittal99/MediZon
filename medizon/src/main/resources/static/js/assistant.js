@@ -2,7 +2,8 @@
    Talks to /api/assistant (which forwards to the built-in Python assistant). The conversation lives in the
    server session, so it carries on across pages; whether the panel is open is remembered per tab.
    Voice (voice.js): the mic speaks a message, WhatsApp style; a question asked by voice is answered aloud, every reply
-   has a speaker button, and the header's speaker reads all replies aloud (remembered on this device). */
+   has a speaker button, and the header's speaker reads all replies aloud (remembered on this device).
+   Camera (photo.js): photograph a strip or box and the assistant tells you about that medicine. */
 (function () {
     const root = document.getElementById('mzBot');
     if (!root) return;
@@ -15,6 +16,8 @@
     const input = root.querySelector('.mz-bot-input');
     const sendBtn = root.querySelector('.mz-bot-send');
     const micBtn = root.querySelector('.mz-bot-mic');
+    const camBtn = root.querySelector('.mz-bot-cam');
+    const photo = window.mzPhoto;
     const voiceToggle = root.querySelector('[data-mz-bot-voice]');
     const voice = window.mzVoice;
     const status = root.querySelector('[data-mz-bot-status]');
@@ -268,6 +271,64 @@
         });
         input.addEventListener('input', syncButtons);
         syncButtons();
+    }
+
+    // ---------------------------------------------------------------- the camera: ask about a medicine by photo
+    /** The shopper's photo as their message; the caption becomes the question once the medicine is known. */
+    function photoBubble(blob) {
+        const el = document.createElement('div');
+        el.className = 'mz-bot-msg is-user mz-bot-photo';
+        const img = document.createElement('img');
+        img.alt = 'Your photo';
+        img.src = URL.createObjectURL(blob);
+        const caption = document.createElement('span');
+        caption.textContent = 'Photo';
+        el.append(img, caption);
+        log.appendChild(el);
+        scrollDown();
+        return caption;
+    }
+
+    if (camBtn) {
+        camBtn.hidden = !photo;
+        camBtn.addEventListener('click', async () => {
+            if (!photo || busy) return;
+            const file = await photo.choose(camBtn);
+            if (!file || busy) return;
+            busy = true;
+            sendBtn.disabled = camBtn.disabled = true;
+            if (voice) voice.stopSpeaking();
+            if (stopListening) stopListening();
+            setChips([]);
+            let question = null;
+            try {
+                const shot = await photo.shrink(file);
+                const caption = photoBubble(shot);
+                typing(true);
+                const { ok, data } = await photo.identify(shot);
+                typing(false);
+                if (!ok) {
+                    bubble('bot', data.message);
+                } else if (data.kind === 'prescription') {
+                    renderBot({ text: "That looks like a prescription. Upload it and our pharmacist will check it and add its medicines for you.",
+                        cards: [{ type: 'info', title: 'Upload prescription', url: '/prescriptions', subtitle: 'Photo or PDF' }] });
+                } else if (!data.query) {
+                    bubble('bot', "I couldn't read a medicine name in that photo. Try a closer, well-lit photo of the side with the name.");
+                } else {
+                    question = 'Tell me about ' + data.query;
+                    caption.textContent = question;
+                }
+                scrollDown();
+            } catch (e) {
+                typing(false);
+                bubble('bot', "Couldn't read that photo. Please try again or type the name.");
+                scrollDown();
+            } finally {
+                busy = false;
+                sendBtn.disabled = camBtn.disabled = false;
+            }
+            if (question) send({ message: question, silent: true });   // the photo bubble is already the question
+        });
     }
 
     async function loadHistory() {

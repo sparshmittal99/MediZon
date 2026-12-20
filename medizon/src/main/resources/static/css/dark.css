@@ -79,6 +79,7 @@ html[data-theme="dark"] img { opacity: .95; }
 
 /* The search button keeps its bright mint fill, so its icon stays dark */
 html[data-theme="dark"] .mz-search button { color: #0A4E40; }
+html[data-theme="dark"] .mz-search .mz-search-cam { color: #7CE0B4; }
 
 /* Scheduled downtime banner */
 html[data-theme="dark"] .mz-maint { background: #3A2A12; border-bottom-color: #5A4220; color: #F3CF96; }

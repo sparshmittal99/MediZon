@@ -83,6 +83,8 @@
                 <button type="submit" class="mz-search-go" aria-label="Search" th:if="${inApp == true}"><i class="bi bi-search"></i></button>
                 <input class="form-control" name="q" type="search" placeholder="Search medicines, salts or brands"
                        aria-label="Search medicines" th:value="${q}">
+                <!-- Search by photo of a strip or box (search.js, photo.js); shown once the script is ready -->
+                <button type="button" class="mz-search-cam" aria-label="Search by photo" title="Search by photo" hidden><i class="bi bi-camera-fill"></i></button>
                 <button type="submit" aria-label="Search" th:unless="${inApp == true}"><i class="bi bi-search"></i></button>
                 <button type="button" class="mz-search-mic" aria-label="Search by voice" th:if="${inApp == true}"><i class="bi bi-mic-fill"></i></button>
             </form>
@@ -833,6 +835,7 @@
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js" integrity="sha384-YvpcrYf0tY3lHB60NNkmXc5s9fDVZLESaAA55NDzOxhy9GkcIdslK1eN7N6jIeHz" crossorigin="anonymous"></script>
     <script th:src="@{/js/medizon.js}"></script>
     <script th:src="@{/js/voice.js}"></script>
+    <script th:src="@{/js/photo.js}"></script>
     <script th:src="@{/js/search.js}"></script>
 
     <!-- MediZon Assistant: floating chat for signed-in users -->
@@ -861,7 +864,12 @@
                 <div class="mz-bot-log" role="log" aria-live="polite" aria-relevant="additions"></div>
                 <div class="mz-bot-chips" aria-label="Suggested replies"></div>
                 <form class="mz-bot-form" autocomplete="off">
-                    <input class="mz-bot-input" id="mzBotInput" name="message" type="text" autocomplete="off" maxlength="1000" placeholder="Type or tap the mic…" aria-label="Message the assistant">
+                    <!-- The box, with the camera inside it on the right: ask about a medicine by photographing its strip or
+                         box (assistant.js, photo.js) -->
+                    <div class="mz-bot-field">
+                        <input class="mz-bot-input" id="mzBotInput" name="message" type="text" autocomplete="off" maxlength="1000" placeholder="Type or tap the mic…" aria-label="Message the assistant">
+                        <button class="mz-bot-cam" type="button" aria-label="Ask about a medicine by photo" title="Take or upload a photo"><i class="bi bi-camera-fill"></i></button>
+                    </div>
                     <!-- WhatsApp style: the mic while the box is empty, send once there's text (assistant.js, voice.js) -->
                     <button class="mz-bot-mic" type="button" aria-label="Speak your message" title="Speak your message"><i class="bi bi-mic-fill"></i></button>
                     <button class="mz-bot-send" type="submit" aria-label="Send"><i class="bi bi-send-fill"></i></button>

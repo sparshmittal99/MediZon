@@ -4,7 +4,9 @@
      behind dims. Arrow keys walk the list (the box shows the highlighted one), Enter searches, Esc closes.
    - Phones and the Android app: tapping the box opens a full-screen search with its own bar (back, box, mic).
      Each row has the ↖ arrow that puts it in the box to keep typing; back closes it.
-   Both show recent searches (this device) when the box is empty. Choosing a suggestion searches for it. */
+   Both show recent searches (this device) when the box is empty. Choosing a suggestion searches for it.
+   The camera (header bar and full-screen search): photograph a strip or box and it searches for that medicine
+   (photo.js, /api/search/photo). */
 (function () {
     const headerForm = document.querySelector('form.mz-search');
     const headerInput = headerForm && headerForm.querySelector('input[name="q"]');
@@ -13,6 +15,7 @@
     const RECENT_KEY = 'mzRecentSearches';
     const MAX_RECENT = 8;
     const voice = window.mzVoice;
+    const photo = window.mzPhoto;
     const inApp = !!window.MediZonApp;
     const wideMq = window.matchMedia('(min-width: 768px)');
     const isWide = () => wideMq.matches && !inApp;
@@ -238,6 +241,7 @@
                            spellcheck="false" placeholder="Search medicines, salts or brands" aria-label="Search medicines"
                            role="combobox" aria-expanded="false" aria-controls="mzSxList" aria-autocomplete="list">
                     <button type="button" class="mz-sx-clear" aria-label="Clear" hidden><i class="bi bi-x-circle-fill"></i></button>
+                    <button type="button" class="mz-sx-cam" aria-label="Search by photo" title="Search by photo" hidden><i class="bi bi-camera-fill"></i></button>
                     <button type="button" class="mz-sx-mic" aria-label="Search by voice" hidden><i class="bi bi-mic-fill"></i></button>
                 </div>
             </form>
@@ -256,6 +260,7 @@
     const sxInput = sx.querySelector('.mz-sx-input');
     const sxClear = sx.querySelector('.mz-sx-clear');
     const sxMic = sx.querySelector('.mz-sx-mic');
+    const sxCam = sx.querySelector('.mz-sx-cam');
     const sxList = sx.querySelector('#mzSxList');
     const sxFix = sx.querySelector('.mz-sx-fix');
     const sxEmpty = sx.querySelector('.mz-sx-empty');
@@ -268,6 +273,7 @@
         const q = sxInput.value.trim();
         sxClear.hidden = !sxInput.value;
         sxMic.hidden = !!sxInput.value || !(voice && voice.canListen());
+        sxCam.hidden = !!sxInput.value || !photo;
         sxEmpty.hidden = true;
         if (!q) {
             cancelSuggest();
@@ -363,6 +369,45 @@
             onEnd: () => { stopListening = null; sx.classList.remove('is-listening'); sxInput.placeholder = 'Search medicines, salts or brands'; },
         });
     });
+
+    // ================================================================ search by photo
+    let reading = false;
+    async function searchByPhoto(e) {
+        if (!photo || reading) return;
+        const file = await photo.choose(e.currentTarget);
+        if (!file) return;
+        reading = true;
+        if (stopListening) stopListening();
+        hideDrop();
+        photo.status('Looking at your photo…', { busy: true });
+        try {
+            const { ok, data } = await photo.identify(await photo.shrink(file));
+            if (!ok) { photo.status(data.message, { ms: 5000 }); return; }
+            if (data.kind === 'prescription') {
+                photo.status('That looks like a prescription.', { ms: 8000,
+                    html: `<a href="${esc(mzUrl('prescriptions'))}">Upload it</a> and our pharmacist will add its medicines for you.` });
+                return;
+            }
+            if (!data.query) {
+                photo.status("Couldn't read a medicine name. Try a closer, well-lit photo of the side with the name.", { ms: 6000 });
+                return;
+            }
+            photo.status('Searching for ' + data.query + '…', { busy: true });
+            remember(data.query);
+            headerInput.value = data.query;
+            if (!sx.hidden) sxInput.value = data.query;
+            go(searchUrl(data.query));
+        } finally {
+            reading = false;
+        }
+    }
+    sxCam.addEventListener('click', searchByPhoto);
+    const headerCam = headerForm.querySelector('.mz-search-cam');
+    if (headerCam) {
+        if (photo) headerCam.hidden = false;
+        headerCam.addEventListener('mousedown', (e) => e.preventDefault());   // don't open the suggestions first
+        headerCam.addEventListener('click', searchByPhoto);
+    }
 
     // ================================================================ the header's box picks the mode
     headerInput.addEventListener('focus', () => {
