@@ -92,6 +92,29 @@
 
 <!-- Cards over the banner's lower edge -->
 <main class="container mz-home-cards">
+    <!-- Android app: categories as a grid of tiles, first thing under the banner -->
+    <nav class="mz-cats" th:if="${inApp == true and navCategories != null and !#lists.isEmpty(navCategories)}" aria-label="Shop by category"
+         th:with="icons=${ {'Pain & fever':'bi-thermometer-half','Diabetes':'bi-droplet-half','Heart & blood pressure':'bi-heart-pulse','Thyroid':'bi-shield-plus','Allergy':'bi-flower1','Stomach care':'bi-cup-hot','Antibiotics':'bi-bandaid','Cold & cough':'bi-lungs','Vitamins & supplements':'bi-sun','Devices':'bi-activity'} }">
+        <a th:each="c, s : ${navCategories}" th:if="${s.index < (navCategories.size() > 8 ? 7 : 8)}" th:href="@{/medicines(category=${c})}">
+            <i class="bi" th:classappend="${icons.get(c) ?: 'bi-capsule'}" aria-hidden="true"></i><span th:text="${c}">Diabetes</span></a>
+        <a th:if="${navCategories.size() > 8}" th:href="@{/medicines}"><i class="bi bi-grid" aria-hidden="true"></i><span>See all</span></a>
+    </nav>
+    <!-- Android app, signed out: why sign in, both ways in, and what to trust -->
+    <section class="mz-welcome" th:if="${inApp == true and me == null}">
+        <h2>Never miss a dose, never run out</h2>
+        <p>Free with every MediZon account</p>
+        <ul>
+            <li><i class="bi bi-alarm" aria-hidden="true"></i>Dose reminders</li>
+            <li><i class="bi bi-arrow-repeat" aria-hidden="true"></i>Refills on time</li>
+            <li><i class="bi bi-people" aria-hidden="true"></i>Whole family</li>
+        </ul>
+        <div><a th:href="@{/register}" class="btn is-new">Create account</a><a th:href="@{/login}" class="btn is-in">Sign in</a></div>
+    </section>
+    <ul class="mz-assure" th:if="${inApp == true and me == null}">
+        <li><i class="bi bi-patch-check" aria-hidden="true"></i>Licensed pharmacy</li>
+        <li><i class="bi bi-person-check" aria-hidden="true"></i>Pharmacist checked</li>
+        <li><i class="bi bi-truck" aria-hidden="true"></i><span th:text="${deliveryAlwaysFree} ? 'Free delivery' : ('Free over ₹' + ${freeDeliveryAbove})">Free delivery</span></li>
+    </ul>
     <div class="row row-cols-1 row-cols-sm-2 row-cols-lg-4 g-3">
 
         <!-- Signed in: today's doses -->
@@ -138,7 +161,7 @@
         </div>
 
         <!-- Signed out: sign in -->
-        <div class="col" sec:authorize="!isAuthenticated()">
+        <div class="col" sec:authorize="!isAuthenticated()" th:unless="${inApp == true}">
             <section class="mz-card mz-card-signin">
                 <h2 class="mz-card-title">Sign in for the full experience</h2>
                 <ul class="mz-perks">

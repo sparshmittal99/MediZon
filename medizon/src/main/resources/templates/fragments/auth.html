@@ -1,0 +1,14 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<body>
+<!-- Android app only: the top of the screens before sign-in (app-screens.css). The website shows none of it. -->
+
+<!-- A step of a short flow: how far along, and a picture of what this step is about -->
+<div class="mz-stage" th:fragment="step(now, total, icon, mini)" th:if="${inApp == true}">
+    <div class="mz-step-bar" th:if="${total > 1}" role="img" th:aria-label="'Step ' + ${now} + ' of ' + ${total}">
+        <span th:each="i : ${#numbers.sequence(1, total)}" th:classappend="${i <= now} ? 'is-on'"></span></div>
+    <div class="mz-step-art" aria-hidden="true">
+        <i class="bi" th:classappend="${icon}"></i><b><i class="bi" th:classappend="${mini}"></i></b></div>
+</div>
+</body>
+</html>

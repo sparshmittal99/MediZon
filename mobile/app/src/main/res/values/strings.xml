@@ -2,6 +2,10 @@
 <resources>
     <string name="app_name">MediZon</string>
     <string name="wordmark">MediZon</string>
+    <string name="splash_line_1">Opening your pharmacy</string>
+    <string name="splash_line_2">Checking today\'s doses</string>
+    <string name="splash_line_3">Getting today\'s prices</string>
+    <string name="splash_slow">Taking longer than usual</string>
     <string name="offline_title">You\'re offline</string>
     <string name="offline_body">Check your internet connection and try again.</string>
     <string name="unreachable_title">Couldn\'t reach MediZon</string>

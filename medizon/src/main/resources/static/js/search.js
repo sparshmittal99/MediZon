@@ -40,7 +40,7 @@
         const seen = new Set(), out = [];
         document.querySelectorAll('a[href*="category="]').forEach(a => {
             const name = a.textContent.trim();
-            if (name && !seen.has(name.toLowerCase()) && !a.closest('.mz-sx, .mz-sd')) { seen.add(name.toLowerCase()); out.push(name); }
+            if (name && !seen.has(name.toLowerCase()) && !a.closest('.mz-sx, .mz-sd, .pagination')) { seen.add(name.toLowerCase()); out.push(name); }
         });
         return out.slice(0, 14);
     }

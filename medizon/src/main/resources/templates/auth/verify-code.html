@@ -7,6 +7,7 @@
 
 <main class="container">
     <div class="mz-auth mz-panel">
+        <th:block th:replace="~{fragments/auth :: step(2, ${purpose == 'verify' ? 2 : 3}, 'bi-envelope-open', 'bi-123')}"></th:block>
         <h1 class="h3 mb-1" th:text="${purpose == 'verify'} ? 'Verify your email' : 'Verify code'">Verify code</h1>
         <p class="text-muted mb-4">
             We sent a 6-digit code to <span class="fw-semibold text-body" th:text="${email}">your email</span>.

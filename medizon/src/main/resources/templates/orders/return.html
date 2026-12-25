@@ -74,7 +74,10 @@
             <section class="mz-panel mb-4">
                 <h2 class="h5 mb-1">Photos</h2>
                 <p class="small text-muted" th:text="'Add 1 to ' + ${maxImages} + ' clear photos of the medicine, its strip or bottle, and the batch / expiry label. JPG, PNG or WebP, up to 5 MB each.'"></p>
-                <input class="form-control" type="file" name="images" accept="image/jpeg,image/png,image/webp,image/gif" multiple required
+                <label class="mz-drop is-row" for="returnPhotos" th:if="${inApp == true}">
+                    <i class="bi bi-camera" aria-hidden="true"></i><span><strong>Add photos</strong>
+                    <small>Camera or gallery</small></span></label>
+                <input class="form-control" id="returnPhotos" type="file" name="images" accept="image/jpeg,image/png,image/webp,image/gif" multiple required
                        data-mz-return-photos th:attr="data-max=${maxImages}">
                 <div class="mz-photo-previews mt-3" data-mz-photo-previews></div>
                 <div class="mz-qty-error small" data-mz-photo-error role="alert" hidden></div>

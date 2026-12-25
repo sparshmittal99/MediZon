@@ -64,9 +64,17 @@
     // Keyboard open: hide the tab bar so it stays under the keyboard instead of riding on top of it
     const typing = (el) => el && (el.tagName === 'TEXTAREA' || el.isContentEditable || el.tagName === 'SELECT'
         || (el.tagName === 'INPUT' && !['checkbox', 'radio', 'file', 'button', 'submit', 'reset', 'range', 'color', 'hidden'].includes(el.type)));
-    const keyboard = () => document.documentElement.classList.toggle('mz-kb', typing(document.activeElement));
-    document.addEventListener('focusin', keyboard);
-    document.addEventListener('focusout', () => setTimeout(keyboard, 0));
+    // A button pressed right after typing takes the focus first: nothing may move until the finger is up and the tap has landed
+    let pressed = false;
+    const keyboard = () => {
+        const on = typing(document.activeElement);
+        if (on || !pressed) document.documentElement.classList.toggle('mz-kb', on);
+    };
+    const settle = () => setTimeout(keyboard, 250);
+    document.addEventListener('focusin', () => { if (typing(document.activeElement)) keyboard(); });
+    document.addEventListener('focusout', settle);
+    document.addEventListener('pointerdown', () => { pressed = true; }, true);
+    ['pointerup', 'pointercancel'].forEach((t) => document.addEventListener(t, () => { pressed = false; settle(); }, true));
     // Closing the keyboard with Back keeps focus in the field: show the bar again when the viewport grows back
     if (window.visualViewport) {
         let tallest = window.visualViewport.height;
@@ -159,40 +167,19 @@
     window.alert = (message) => popup('info', String(message ?? ''));
 
     // ---- Feedback the moment a page is requested ----
-    // The app's own loading bar only starts once the server begins answering; for a form (Sign in, Save...) the
-    // whole wait showed nothing, so it looked frozen. Show a bar at once, and a spinner on the button that was used.
-    let busyBar = null;
-    const busy = (button) => {
-        if (!busyBar) {
-            busyBar = document.createElement('div');
-            busyBar.className = 'mz-app-busy';
-            busyBar.setAttribute('role', 'progressbar');
-            busyBar.setAttribute('aria-label', 'Loading');
-            document.body.appendChild(busyBar);
-        }
-        busyBar.hidden = false;
-        clearTimeout(busy.timer);
-        busy.timer = setTimeout(idle, 30000);   // a download, or a page that never came: don't leave it spinning
-        // No spinner on search buttons, the coupon buttons (Apply / Remove on the coupons screen, Remove on
-        // checkout) or a button marked data-mz-no-spinner (Remove on "Check your prescription"): the top bar is enough.
-        // Prescription-reading forms (data-mz-ai-busy) get their own "Reading your prescription…" spinner from
-        // medizon.js: a second one here showed two spinners on the button.
-        if (button && !button.classList.contains('is-busy')
-                && !button.closest('[role=search], .mz-coupons-page, .mz-coupon-remove, [data-mz-no-spinner], [data-mz-ai-busy]')) {
-            button.classList.add('is-busy');
-            button.insertAdjacentHTML('afterbegin', '<span class="spinner-border spinner-border-sm me-2" aria-hidden="true"></span>');
-        }
-    };
-    const idle = () => {
-        if (busyBar) busyBar.hidden = true;
-        document.querySelectorAll('.is-busy').forEach(b => { b.classList.remove('is-busy'); b.querySelector('.spinner-border')?.remove(); });
-    };
+    // A skeleton of the next screen with matching text, or a small message for a quick save (app-loader.js).
+    const loader = window.mzLoader;
+    const idle = () => { if (loader) loader.hide(); };
+    // Files the phone downloads or opens itself: the page stays, so nothing takes it over
+    const isFile = (url) => /\/file$|\/images\/|\/attachments\/|\.(pdf|apk|svg|xlsx|csv)$/i.test(url.pathname);
     // Forms that really navigate (not ones a script handles itself, or that open in a new window)
     document.addEventListener('submit', (e) => {
         const form = e.target;
         setTimeout(() => {
             if (e.defaultPrevented || form.target === '_blank' || form.closest('[data-mz-no-busy]')) return;
-            busy(e.submitter || form.querySelector('button[type=submit], button:not([type])'));
+            // Reading a prescription has a screen of its own (medizon.js)
+            if (form.matches('[data-mz-ai-busy]')) return;
+            if (loader) loader.submit(form, e.submitter || form.querySelector('button[type=submit], button:not([type])'));
         }, 0);
     });
     // Links to another page of the site
@@ -201,7 +188,93 @@
         if (!a || e.defaultPrevented || a.target === '_blank' || a.hasAttribute('download') || a.dataset.bsToggle) return;
         const url = new URL(a.href, location.href);
         if (url.origin !== location.origin || (url.pathname === location.pathname && url.search === location.search)) return;
-        setTimeout(() => { if (!e.defaultPrevented) busy(null); }, 0);
+        if (isFile(url)) return;
+        // The tapped tab lights up at once, like a native app
+        const tab = a.closest('.mz-tabbar a');
+        setTimeout(() => {
+            if (e.defaultPrevented || !loader) return;
+            if (tab) document.querySelectorAll('.mz-tabbar a').forEach(t => t.classList.toggle('active', t === tab));
+            loader.open(url);
+        }, 0);
+    });
+    // Pages a script opens (a search suggestion, a notification): the same skeleton
+    window.navigation?.addEventListener('navigate', (e) => {
+        if (!['push', 'replace'].includes(e.navigationType) || e.destination.sameDocument || e.formData || e.downloadRequest !== null) return;
+        const url = new URL(e.destination.url);
+        if (url.origin !== location.origin || isFile(url) || (url.pathname === location.pathname && url.search === location.search)) return;
+        setTimeout(() => { if (loader && !e.defaultPrevented && !loader.active()) loader.open(url); }, 0);
+    });
+    // Prescriptions: choosing the photos sends them, so there's no second button to press
+    document.querySelector('.mz-drop[data-mz-upload] + input[type="file"]')?.addEventListener('change', (e) => {
+        if (e.target.files.length) e.target.form.requestSubmit();
+    });
+    // Codes before sign-in: six boxes drawn over the real field, which keeps the typing, pasting and masking
+    document.querySelectorAll('.mz-authbar ~ main :is(.mz-code-input, .mz-otp-input)').forEach(input => {
+        const N = 6, own = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value');
+        const label = input.id && document.querySelector(`label[for="${input.id}"]`);
+        const alt = document.querySelector('[data-mz-code-alt]');
+        const cells = document.createElement('div');
+        cells.className = 'mz-cells';
+        const boxes = Array.from({ length: N }, () => document.createElement('span'));
+        boxes.forEach(x => x.setAttribute('aria-hidden', 'true'));
+        const draw = () => {
+            const v = own.get.call(input);
+            boxes.forEach((x, i) => {
+                x.textContent = v[i] || '';
+                x.className = i < v.length ? 'is-full' : i === v.length ? 'is-next' : '';
+            });
+        };
+        // password-reset.js turns digits into dots by setting the value, which fires no event
+        Object.defineProperty(input, 'value', { configurable: true, get() { return own.get.call(this); }, set(v) { own.set.call(this, v); draw(); } });
+        const on = () => {
+            input.before(cells);
+            cells.append(...boxes, input);
+            if (label) { label.classList.add('mz-cells-label'); input.setAttribute('aria-label', label.textContent); }
+            draw();
+        };
+        on();
+        input.addEventListener('input', () => {
+            if (!cells.contains(input)) return;
+            if (alt) input.value = own.get.call(input).replace(/\D/g, '').slice(0, N);
+            draw();
+            // An emailed code goes as soon as it's complete. The authenticator's waits: "don't ask again" is under it.
+            const hidden = document.getElementById('codeValue');
+            if (hidden) setTimeout(() => { if (hidden.value.length === N && !(loader && loader.active())) input.form.requestSubmit(); }, 150);
+        });
+        // Backup codes have letters and are longer: a plain field for those
+        if (!alt) return;
+        alt.hidden = false;
+        alt.addEventListener('click', () => {
+            const plain = cells.contains(input);
+            input.classList.remove('is-invalid');
+            input.value = '';
+            if (plain) { cells.replaceWith(input); input.placeholder = 'Backup code'; input.inputMode = 'text'; } else { input.inputMode = 'numeric'; on(); }
+            alt.textContent = plain ? 'Use the code from your app' : 'Lost your phone? Use a backup code';
+            input.focus();
+        });
+    });
+    // Return / exchange: − and + around each pack count
+    document.querySelectorAll('[data-mz-return-step="1"] input[type="number"]').forEach(input => {
+        const box = document.createElement('div');
+        box.className = 'mz-stepper';
+        input.replaceWith(box);
+        const button = (icon, label, step) => {
+            const b = document.createElement('button');
+            b.type = 'button';
+            b.setAttribute('aria-label', label);
+            b.innerHTML = `<i class="bi ${icon}" aria-hidden="true"></i>`;
+            b.addEventListener('click', () => {
+                input.value = Math.min(Number(input.max), Math.max(0, Number(input.value) + step));
+                input.dispatchEvent(new Event('input', { bubbles: true }));
+                input.dispatchEvent(new Event('change', { bubbles: true }));
+            });
+            return b;
+        };
+        const less = button('bi-dash', 'One less', -1), more = button('bi-plus', 'One more', 1);
+        const ends = () => { less.disabled = Number(input.value) <= 0; more.disabled = Number(input.value) >= Number(input.max); };
+        box.append(less, input, more);
+        input.addEventListener('input', ends);
+        ends();
     });
     // Back from the next page (or a form that didn't navigate after all): clear it
     window.addEventListener('pageshow', idle);
@@ -299,13 +372,25 @@
             }
             sessionStorage.removeItem('mzTabNav');
         } catch (_) { /* no storage */ }
+        const up = navBack.dataset.mzUp;                   // the app bar's back: always there, up to the parent screen if needed
         const noBack = here === '/' || /^\/(login|register|forgot-password|verify-code|reset-password|checkout)(\/|$)/.test(here);
         let fromApp = false;
         try { fromApp = !!document.referrer && new URL(document.referrer).origin === location.origin; } catch (_) { /* bad referrer */ }
-        if (!noBack && !tabStart && fromApp && history.length > 1) {
+        const canGoBack = fromApp && history.length > 1;
+        if (up || (!noBack && !tabStart && canGoBack)) {
             navBack.hidden = false;
-            navBack.addEventListener('click', () => history.back());
+            navBack.addEventListener('click', () => {
+                if (canGoBack) { if (loader) loader.back(); history.back(); return; }
+                if (loader) loader.open(up);
+                location.href = up;
+            });
         }
+    }
+
+    // The app bar's magnifier opens the shop with the search ready to type in
+    if (new URLSearchParams(location.search).has('find')) {
+        history.replaceState(history.state, '', location.pathname);
+        window.addEventListener('load', () => document.querySelector('.mz-search input[name="q"]')?.focus(), { once: true });
     }
 
     // Compact bar: just the search box, with upload prescription beside it. Every screen but home always has it
@@ -400,7 +485,7 @@
 
     const holdRefresh = () => {
         if (refreshing || document.hidden || !navigator.onLine) return true;
-        if (busyBar && !busyBar.hidden) return true;                              // already going somewhere
+        if (loader && loader.active()) return true;                               // already going somewhere
         if (document.querySelector('.mz-pop, .is-invalid, .alert-danger:not([hidden]), .mz-zoom:not([hidden])')) return true;
         if (/\/(checkout|payment)(\/|$)/.test(path)) return true;                 // never mid-checkout
         try { if (window.mzPageBusy && window.mzPageBusy()) return true; } catch (e) { return true; }
@@ -414,7 +499,6 @@
             sessionStorage.setItem(SOFT_KEY, location.href);
             sessionStorage.setItem(SOFT_KEY + '_y', String(Math.round(window.scrollY)));
         } catch (e) { /* refreshes anyway, from the top */ }
-        busy(null);
         // A fresh GET of this address (never resends a form); with a #hash, replace() would only scroll
         if (location.hash) location.reload(); else location.replace(location.href);
         return true;

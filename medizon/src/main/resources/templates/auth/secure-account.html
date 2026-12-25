@@ -6,6 +6,7 @@
 
 <main class="container">
     <div class="mz-auth mz-panel">
+        <th:block th:replace="~{fragments/auth :: step(1, 1, 'bi-shield', 'bi-exclamation-lg')}"></th:block>
 
         <!-- Done, staff account: the admin sets staff passwords -->
         <th:block th:if="${secured}">

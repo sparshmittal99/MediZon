@@ -71,17 +71,6 @@
             android:textSize="16sp" />
     </LinearLayout>
 
-    <ProgressBar
-        android:id="@+id/progress"
-        style="@style/Widget.AppCompat.ProgressBar.Horizontal"
-        android:layout_width="match_parent"
-        android:layout_height="4dp"
-        android:layout_gravity="top"
-        android:indeterminate="true"
-        android:indeterminateTint="@color/mz_accent"
-        android:indeterminateTintMode="src_in"
-        android:visibility="gone" />
-
     <!-- In-activity splash overlay, matches the system splash -->
     <FrameLayout
         android:id="@+id/splash"
@@ -109,6 +98,22 @@
             android:text="@string/wordmark"
             android:textColor="@color/mz_white"
             android:textSize="30sp" />
+
+        <!-- What's being fetched, until the first page is ready (MainActivity.setupSplash) -->
+        <TextView
+            android:id="@+id/splashText"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_gravity="bottom"
+            android:layout_marginStart="32dp"
+            android:layout_marginEnd="32dp"
+            android:layout_marginBottom="72dp"
+            android:accessibilityLiveRegion="polite"
+            android:fontFamily="@font/figtree_semibold"
+            android:gravity="center"
+            android:text="@string/splash_line_1"
+            android:textColor="@color/mz_white"
+            android:textSize="16sp" />
     </FrameLayout>
 
     <!-- App lock (AppLock): the start screen itself, full screen with no system bars; the card shows if the unlock is cancelled -->

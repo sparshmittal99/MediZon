@@ -104,7 +104,12 @@
             </div>
 
             <th:block sec:authorize="hasRole('CUSTOMER')">
-                <div th:replace="~{fragments/layout :: cartStepper(${m}, true)}"></div>
+                <th:block th:if="${inApp != true}"><div th:replace="~{fragments/layout :: cartStepper(${m}, true)}"></div></th:block>
+                <div class="mz-buybar" th:if="${inApp == true}"><!-- app-screens.css -->
+                    <span class="mz-buybar-price"><strong th:text="'₹' + ${#numbers.formatDecimal(m.price, 1, 'COMMA', 2, 'POINT')}">₹0</strong>
+                        <small th:text="'Pack of ' + ${m.packLabel}">Pack of 10</small></span>
+                    <div th:replace="~{fragments/layout :: cartStepper(${m}, true)}"></div>
+                </div>
                 <div class="d-flex flex-wrap gap-2 mb-4">
                     <a th:if="${reminderMemberId != null}" class="btn btn-outline-primary btn-sm"
                        th:href="@{/plans/new(medicineId=${m.id}, memberId=${reminderMemberId})}">
@@ -115,7 +120,12 @@
                 </div>
             </th:block>
             <th:block sec:authorize="!isAuthenticated()">
-                <div th:replace="~{fragments/layout :: cartStepper(${m}, true)}"></div>
+                <th:block th:if="${inApp != true}"><div th:replace="~{fragments/layout :: cartStepper(${m}, true)}"></div></th:block>
+                <div class="mz-buybar" th:if="${inApp == true}">
+                    <span class="mz-buybar-price"><strong th:text="'₹' + ${#numbers.formatDecimal(m.price, 1, 'COMMA', 2, 'POINT')}">₹0</strong>
+                        <small th:text="'Pack of ' + ${m.packLabel}">Pack of 10</small></span>
+                    <div th:replace="~{fragments/layout :: cartStepper(${m}, true)}"></div>
+                </div>
                 <div class="mb-4"></div>
             </th:block>
             <a sec:authorize="hasRole('STAFF')" th:href="@{/admin/medicines/{id}/edit(id=${m.id})}" class="btn btn-outline-primary mb-4">

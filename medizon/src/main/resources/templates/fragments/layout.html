@@ -33,6 +33,8 @@
         <!-- Before the page paints: a kept page of an account the phone isn't signed in as stays hidden (app.js checks) -->
         <script th:if="${appPageKey != null}" th:src="@{/js/app-kept.js}"></script>
         <link th:href="@{/css/app.css}" rel="stylesheet">
+        <!-- The app's own screens and its loading screens (app-loader.js) -->
+        <link th:href="@{/css/app-screens.css}" rel="stylesheet">
     </th:block>
 </head>
 
@@ -44,8 +46,44 @@
   Only the dark bar stays on screen; the strip and the category bar scroll away.
 -->
 <th:block th:fragment="navbar">
-    <!-- Android app, every screen but home: the compact bar (search + upload prescription) from the first paint (app.css) -->
-    <nav class="mz-nav" aria-label="Main"
+    <!-- Android app: every screen but the shopping ones has an app bar, back arrow and title (AppScreens). Back goes to
+         the previous screen, or up to the parent when there is none (app.js). -->
+    <th:block th:with="appBar=${inApp == true and appScreen != null and (me == null or !me.staff)}">
+    <nav class="mz-nav mz-appbar" aria-label="Main" th:if="${appBar and !appScreen.auth()}"
+         th:classappend="${appScreen.ownHeading()} ? 'mz-appbar-own'">
+        <div class="container mz-appbar-row">
+            <button type="button" class="mz-appbar-btn" data-mz-back aria-label="Back" th:hidden="${appScreen.up() == null}"
+                    th:attr="data-mz-up=${appScreen.up() != null} ? @{${appScreen.up()}} : null">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i></button>
+            <span class="mz-appbar-title" th:text="${appScreen.title()}">Your orders</span>
+            <a th:if="${me != null and appScreen.up() == null}" class="mz-appbar-btn mz-icon-link" th:href="@{/notifications}" aria-label="Notifications">
+                <i class="bi bi-bell" aria-hidden="true"></i>
+                <span id="mzBellCount" class="mz-count" th:text="${unreadCount}"
+                      th:classappend="${unreadCount == null or unreadCount == 0} ? 'd-none'">0</span></a>
+            <a class="mz-appbar-btn" th:href="@{/medicines(find=1)}" aria-label="Search medicines"><i class="bi bi-search" aria-hidden="true"></i></a>
+        </div>
+    </nav>
+    <!-- Android app: the screens before sign-in are full screen, with the form in a sheet (app-screens.css) -->
+    <header class="mz-nav mz-authbar" th:if="${appBar and appScreen.auth()}" th:classappend="${appScreen.title() == null} ? 'is-welcome'">
+        <div class="mz-authbar-row">
+            <button type="button" class="mz-appbar-btn" data-mz-back th:attr="data-mz-up=@{/}" aria-label="Back" th:hidden="${appScreen.up() == null}">
+                <i class="bi bi-arrow-left" aria-hidden="true"></i></button>
+            <span class="mz-authbar-brand" translate="no"><span class="mz-mark" aria-hidden="true"><i class="mz-logo"></i></span>MediZon</span>
+            <a class="mz-authbar-skip" th:href="@{/}" th:if="${appScreen.title() == null}">Skip</a>
+        </div>
+        <!-- Sign in: what the app does, as a small scene -->
+        <div class="mz-scene" th:if="${appScreen.title() == null}" aria-hidden="true">
+            <span class="mz-scene-disc"></span>
+            <i class="bi bi-capsule-pill mz-scene-main"></i>
+            <span class="mz-scene-card is-dose"><i class="bi bi-alarm"></i><span><b>8:00 AM</b>Time for your dose</span><i class="bi bi-check-circle-fill"></i></span>
+            <span class="mz-scene-card is-truck"><i class="bi bi-truck"></i><span><b>On its way</b>Track every order</span></span>
+            <span class="mz-scene-dot is-1"><i class="bi bi-heart-pulse"></i></span>
+            <span class="mz-scene-dot is-2"><i class="bi bi-prescription2"></i></span>
+        </div>
+    </header>
+
+    <!-- Android app, shop and product: the compact bar (search + upload prescription) from the first paint (app.css) -->
+    <nav class="mz-nav" aria-label="Main" th:unless="${appBar}"
          th:classappend="${inApp == true and showCatbar != true and (me == null or !me.staff)} ? 'mz-nav-mini'">
         <div class="container mz-nav-row">
             <!-- On wide screens the category bar's "All" opens the menu; pages without the bar keep this button -->
@@ -176,6 +214,7 @@
             </ul>
         </div>
     </nav>
+    </th:block>
 
     <!-- In the Android app the location strip is on the home page only -->
     <div class="mz-locbar d-lg-none" sec:authorize="!hasRole('STAFF')" th:if="${inApp != true or showCatbar == true}">
@@ -230,7 +269,8 @@
 
 <div th:fragment="flash" class="container mz-flash">
     <!-- A family account on a new device chooses whose dose alarms ring here (other notifications come everywhere) -->
-    <div th:if="${deviceNeedsSetup}" class="mz-device-prompt mt-3" role="region" aria-label="Alerts on this device">
+    <!-- In the app only on home and My medicines, where the alarms are -->
+    <div th:if="${deviceNeedsSetup == true and (inApp != true or showCatbar == true or (appScreen != null and appScreen.title() == 'My medicines'))}" class="mz-device-prompt mt-3" role="region" aria-label="Alerts on this device">
         <i class="bi bi-phone-vibrate" aria-hidden="true"></i>
         <div class="flex-grow-1">
             <strong>Whose dose alarms should this device ring?</strong>
@@ -919,6 +959,7 @@
         </div>
         <script th:src="@{/js/get-app.js}" sec:authorize="!hasRole('STAFF')"></script>
     </th:block>
+    <script th:if="${inApp == true}" th:src="@{/js/app-loader.js}"></script>
     <script th:if="${inApp == true}" th:src="@{/js/app.js}"></script>
 </th:block>
 

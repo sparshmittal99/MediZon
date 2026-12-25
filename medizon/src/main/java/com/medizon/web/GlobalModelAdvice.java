@@ -49,6 +49,10 @@ public class GlobalModelAdvice {
         model.addAttribute("freeDeliveryAbove", OrderSettingsService.plain(os.getFreeDeliveryAbove()));
         model.addAttribute("deliveryAlwaysFree", os.isDeliveryAlwaysFree());
         model.addAttribute("inApp", isApp(request));
+        // The Android app's app bar (back arrow and title) on every screen but the shopping ones
+        if (isApp(request)) {
+            model.addAttribute("appScreen", AppScreens.of(request.getRequestURI().substring(request.getContextPath().length())));
+        }
         // The Android app, for the "Get the app" banner and footer link (web only: the app doesn't advertise itself)
         if (!isApp(request)) model.addAttribute("androidApp", appReleases.latest().orElse(null));
         model.addAttribute("maintenance", maintenance.current().map(MaintenanceBanner::of).orElse(null));

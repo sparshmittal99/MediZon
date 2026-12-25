@@ -24,6 +24,7 @@
         </aside>
 
         <div class="mz-auth-main">
+            <th:block th:replace="~{fragments/auth :: step(1, 2, 'bi-person', 'bi-plus-lg')}"></th:block>
             <h1 class="h3 mb-1">Create your account</h1>
             <p class="text-muted mb-4">Order medicines and set dose reminders.</p>
             <form th:action="@{/register}" th:object="${form}" method="post" novalidate>
@@ -47,7 +48,10 @@
                 </div>
                 <div class="mb-4">
                     <label class="form-label" for="password">Password</label>
-                    <input class="form-control" type="password" th:field="*{password}" th:errorclass="is-invalid" autocomplete="new-password">
+                    <div class="mz-pw" th:if="${inApp == true}">
+                        <input class="form-control" type="password" th:field="*{password}" th:errorclass="is-invalid" autocomplete="new-password" placeholder="6 characters or more">
+                        <button type="button" class="mz-pw-toggle" data-mz-pw-toggle aria-label="Show password"><i class="bi bi-eye"></i></button></div>
+                    <input class="form-control" type="password" th:field="*{password}" th:errorclass="is-invalid" autocomplete="new-password" th:unless="${inApp == true}">
                     <div class="invalid-feedback" th:errors="*{password}"></div>
                 </div>
                 <button class="btn btn-primary w-100" type="submit">Create account</button>

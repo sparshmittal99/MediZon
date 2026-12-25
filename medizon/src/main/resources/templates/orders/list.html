@@ -40,7 +40,49 @@
                     <span th:case="*">No cancelled orders.</span>
                 </p>
             </div>
-            <div th:unless="${#lists.isEmpty(orders)}" class="mz-panel-flush">
+            <!-- Android app: a card per order, what's in it and where it is; the whole card opens it -->
+            <div th:if="${inApp == true and !#lists.isEmpty(orders)}" class="mz-ocards">
+                <article th:each="o : ${orders}" class="mz-ocard" th:with="ret=${latestReturn.get(o.id)}">
+                    <a class="mz-ocard-main" th:href="@{/orders/{id}(id=${o.ref})}">
+                        <span class="mz-ocard-top">
+                            <span class="mz-ocard-state" th:classappend="'is-' + ${#strings.toLowerCase(o.status.name())}">
+                                <i class="bi" aria-hidden="true" th:classappend="${tab == 'pending'} ? 'bi-truck' : (${tab == 'completed'} ? 'bi-check-lg' : 'bi-x-lg')"></i></span>
+                            <span class="mz-ocard-head">
+                                <strong th:text="${o.status.label}">Out for delivery</strong>
+                                <small th:if="${tab == 'completed' and o.deliveredAt != null}" th:text="${#temporals.format(o.deliveredAt, 'EEE, d MMM yyyy')}"></small>
+                                <small th:if="${tab == 'cancelled'}" th:text="${#temporals.format(o.updatedAt, 'EEE, d MMM yyyy')}"></small>
+                                <small th:if="${tab == 'pending'}" th:text="${o.exchange and o.expectedBy != null}
+                                    ? 'Expected by ' + ${#temporals.format(o.expectedBy, 'EEE, d MMM')} : 'Placed ' + ${#temporals.format(o.createdAt, 'EEE, d MMM')}"></small>
+                            </span>
+                            <i class="bi bi-chevron-right mz-ocard-go" aria-hidden="true"></i>
+                        </span>
+                        <span class="mz-ocard-bar" th:if="${tab == 'pending'}" aria-hidden="true">
+                            <span th:each="s : ${o.trackSteps}" th:classappend="${s.ordinal() <= o.status.ordinal()} ? 'is-on'"></span></span>
+                        <span class="mz-ocard-items">
+                            <span class="mz-ocard-pic" th:each="i, n : ${o.items}" th:if="${n.index < 4}">
+                                <img th:if="${i.medicine != null and i.medicine.imageUrl != null}" th:src="@{${i.medicine.imageUrl}}" alt="" loading="lazy" data-mz-hide-broken>
+                                <i class="bi" th:classappend="${i.medicine != null} ? ${i.medicine.icon} : 'bi-capsule'" aria-hidden="true"></i></span>
+                            <span class="mz-ocard-names">
+                                <span th:text="${#strings.listJoin(o.items.![medicineName], ', ')}">Paracetamol 650 mg, Cetirizine</span>
+                                <small th:text="${o.itemCount} + (${o.itemCount == 1} ? ' pack' : ' packs')">2 packs</small></span>
+                        </span>
+                    </a>
+                    <div class="mz-ocard-foot">
+                        <span><strong th:text="${o.exchange} ? 'Free' : '₹' + ${#numbers.formatDecimal(o.total, 1, 'COMMA', 2, 'POINT')}">₹0</strong>
+                            <small th:text="${o.orderNumber}">MZ261225</small></span>
+                        <span class="mz-ocard-tags">
+                            <span th:if="${o.autoReorder}" class="badge mz-auto-badge">Auto refill</span>
+                            <span th:if="${o.exchange}" class="badge text-bg-info">Exchange</span>
+                            <a th:if="${ret != null}" class="badge text-bg-light" th:href="@{/orders(tab='returns', year=${ret.createdAt.year})}"
+                               th:text="${ret.status.name() == 'REFUNDED'} ? 'Refunded' : (${ret.status.name() == 'EXCHANGED'} ? 'Exchanged' : ${ret.kind.label})"></a>
+                        </span>
+                        <form th:if="${tab != 'pending' and !o.exchange}" th:action="@{/orders/{id}/buy-again(id=${o.ref})}" method="post">
+                            <button type="submit" class="btn btn-sm btn-outline-primary">Buy again</button></form>
+                        <a th:if="${tab == 'pending'}" class="btn btn-sm btn-outline-primary" th:href="@{/orders/{id}(id=${o.ref})}">Track</a>
+                    </div>
+                </article>
+            </div>
+            <div th:unless="${inApp == true or #lists.isEmpty(orders)}" class="mz-panel-flush">
                 <div class="table-responsive">
                     <table class="table align-middle mb-0 mz-table-stack">
                         <thead><tr>

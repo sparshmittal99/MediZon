@@ -1000,6 +1000,9 @@ html[data-motion="reduce"] .mz-zoomable img, html[data-motion="reduce"] .mz-zoom
 .mz-search { flex: 1; min-width: 0; display: flex; background: #fff; border-radius: .6rem; overflow: hidden; }
 .mz-search:focus-within { box-shadow: 0 0 0 3px #7CE0B4; }
 .mz-search .form-control { height: 2.6rem; border: 0; border-radius: 0; padding-left: 1rem; box-shadow: none !important; }
+/* See-through, so the bar is one colour and the camera sits in it (form fields are slightly grey elsewhere) */
+.mz-search .form-control, .mz-search .form-control:focus,
+html[data-theme] .mz-search .form-control, html[data-theme] .mz-search .form-control:focus { background-color: transparent; }
 .mz-search button { flex: none; width: 3.1rem; border: 0; background: #7CE0B4; color: var(--mz-green-ink); font-size: 1.15rem; }
 .mz-search button:hover { background: #5FD3A0; }
 /* Search by photo: a plain camera inside the white box, left of the green search button */

@@ -7,22 +7,31 @@
 
 <!-- Android app only (YouController): the account menu, which the website shows in the header dropdown -->
 <main class="container mz-page mz-w-form mz-you">
-    <section class="mz-you-head" th:if="${me != null}">
+    <a class="mz-you-head" th:href="@{/profile}" th:if="${me != null}">
         <span class="mz-you-avatar" aria-hidden="true" th:text="${#strings.substring(me.firstName, 0, 1)}">S</span>
-        <div class="min-w-0">
-            <h1 class="mz-you-name" th:text="${me.fullName}">Name</h1>
-            <div class="mz-you-mail" th:text="${me.email}">email</div>
-        </div>
-    </section>
+        <span class="mz-you-who">
+            <strong class="mz-you-name" th:text="${me.fullName}">Name</strong>
+            <span class="mz-you-mail" th:text="${me.email}">email</span>
+        </span>
+        <span class="mz-you-edit">Edit</span>
+    </a>
 
+    <!-- What people come here for, one tap away -->
+    <nav class="mz-you-quick" sec:authorize="hasRole('CUSTOMER')" aria-label="Shortcuts">
+        <a th:href="@{/orders}"><i class="bi bi-box-seam" aria-hidden="true"></i><span>Orders</span></a>
+        <a th:href="@{/prescriptions}"><i class="bi bi-file-earmark-medical" aria-hidden="true"></i><span>Prescriptions</span></a>
+        <a th:href="@{/wallet}"><i class="bi bi-wallet2" aria-hidden="true"></i><span>Money</span></a>
+        <a th:href="@{/support}"><i class="bi bi-headset" aria-hidden="true"></i><span>Support</span></a>
+    </nav>
+
+    <h2 class="mz-you-title" sec:authorize="hasRole('CUSTOMER')">Health</h2>
     <div class="mz-you-group" sec:authorize="hasRole('CUSTOMER')">
-        <a th:href="@{/orders}"><i class="bi bi-box-seam"></i><span>Your orders</span><i class="bi bi-chevron-right"></i></a>
-        <a th:href="@{/plans}"><i class="bi bi-capsule-pill"></i><span>My medicines</span><i class="bi bi-chevron-right"></i></a>
-        <a th:href="@{/wallet}"><i class="bi bi-wallet2"></i><span>MediZon Money</span><i class="bi bi-chevron-right"></i></a>
-        <a th:href="@{/prescriptions}"><i class="bi bi-file-earmark-medical"></i><span>Prescriptions</span><i class="bi bi-chevron-right"></i></a>
-        <a th:href="@{/health-summary}"><i class="bi bi-envelope-paper-heart"></i><span>Monthly health summary</span><i class="bi bi-chevron-right"></i></a>
+        <a th:href="@{/plans}"><i class="bi bi-capsule-pill"></i><span>My medicines<small>Doses, supply and refills</small></span><i class="bi bi-chevron-right"></i></a>
+        <a th:href="@{/members}"><i class="bi bi-people"></i><span>Family members<small>People you order and set reminders for</small></span><i class="bi bi-chevron-right"></i></a>
+        <a th:href="@{/health-summary}"><i class="bi bi-envelope-paper-heart"></i><span>Monthly health summary<small>A report by email every month</small></span><i class="bi bi-chevron-right"></i></a>
     </div>
 
+    <h2 class="mz-you-title">Account</h2>
     <div class="mz-you-group">
         <a th:href="@{/account}"><i class="bi bi-gear"></i><span>Account settings</span><i class="bi bi-chevron-right"></i></a>
         <a th:href="@{/settings}" data-mz-settings-link><i class="bi bi-sliders2"></i><span>App settings</span><i class="bi bi-chevron-right"></i></a>
@@ -31,7 +40,6 @@
         <th:block sec:authorize="hasRole('CUSTOMER')">
             <a th:href="@{/addresses}"><i class="bi bi-geo-alt"></i><span>Saved addresses</span><i class="bi bi-chevron-right"></i></a>
             <a th:href="@{/billing-address}"><i class="bi bi-receipt"></i><span>Billing address</span><i class="bi bi-chevron-right"></i></a>
-            <a th:href="@{/members}"><i class="bi bi-people"></i><span>Family members</span><i class="bi bi-chevron-right"></i></a>
         </th:block>
     </div>
 
@@ -41,7 +49,6 @@
     </div>
 
     <div class="mz-you-group">
-        <a th:href="@{/support}" sec:authorize="hasRole('CUSTOMER')"><i class="bi bi-headset"></i><span>Support</span><i class="bi bi-chevron-right"></i></a>
         <a th:href="@{/help}"><i class="bi bi-question-circle"></i><span>Help &amp; FAQ</span><i class="bi bi-chevron-right"></i></a>
     </div>
 

@@ -9,7 +9,23 @@
 <main class="container mz-page">
     <a th:href="${adminView} ? @{/admin/orders} : @{/orders(tab=${o.status.name() == 'DELIVERED'} ? 'completed' : (${o.status.name() == 'CANCELLED'} ? 'cancelled' : 'pending'))}"
        class="mz-back-link small"><i class="bi bi-arrow-left"></i> All orders</a>
-    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mt-2 mb-4">
+    <!-- Android app: where the order is, first; its steps top to bottom -->
+    <section class="mz-ostatus" th:if="${inApp == true and !adminView}" th:classappend="'is-' + ${#strings.toLowerCase(o.status.name())}">
+        <div class="mz-ostatus-top">
+            <i class="bi" aria-hidden="true" th:classappend="${o.status.name() == 'DELIVERED'} ? 'bi-check-lg' : (${o.status.name() == 'CANCELLED'} ? 'bi-x-lg'
+                : (${o.status.name() == 'PLACED'} ? 'bi-bag-check' : (${o.status.name() == 'CONFIRMED'} ? 'bi-clipboard-check' : 'bi-truck')))"></i>
+            <div>
+                <strong th:text="${o.status.label}">Shipped</strong>
+                <span th:if="${o.status.name() == 'DELIVERED' and o.deliveredAt != null}" th:text="${#temporals.format(o.deliveredAt, 'EEEE, d MMMM')}"></span>
+                <span th:unless="${o.status.name() == 'DELIVERED' and o.deliveredAt != null}" th:text="'Placed ' + ${#temporals.format(o.createdAt, 'EEE, d MMM, h:mm a')}"></span>
+            </div>
+        </div>
+        <ol class="mz-osteps" th:if="${o.status.name() != 'CANCELLED' and o.status.name() != 'DELIVERED'}">
+            <li th:each="s : ${o.trackSteps}" th:classappend="(${s.ordinal() <= o.status.ordinal()} ? 'is-done') + (${s == o.status} ? ' is-now')"
+                th:text="${s.label}">Placed</li>
+        </ol>
+    </section>
+    <div class="d-flex flex-wrap justify-content-between align-items-start gap-3 mt-2 mb-4 mz-order-head">
         <div>
             <h1 class="mz-page-title" th:text="${o.kindLabel} + ' ' + ${o.orderNumber}">Order</h1>
             <p class="text-muted mb-0">
@@ -55,7 +71,7 @@
         <i class="bi bi-file-earmark-x" aria-hidden="true"></i><span th:text="${o.cancelReason}"></span>
     </div>
 
-    <div class="mz-panel mb-4" th:if="${o.status.name() != 'CANCELLED'}">
+    <div class="mz-panel mb-4" th:if="${o.status.name() != 'CANCELLED' and (inApp != true or adminView)}">
         <ol class="mz-track">
             <li th:each="s : ${o.trackSteps}"
                 th:classappend="${s.ordinal() <= o.status.ordinal()} ? 'done'" th:text="${s.label}">Step</li>
@@ -64,9 +80,25 @@
 
     <div class="row g-4">
         <div class="col-lg-8">
+            <!-- Android app: each medicine as a row with its picture; the bill below keeps the table's rows -->
+            <section class="mz-panel-flush mz-oitems" th:if="${inApp == true and !adminView}">
+                <h2 class="h6" th:text="${#lists.size(o.items)} + (${#lists.size(o.items) == 1} ? ' item' : ' items')">2 items</h2>
+                <div class="mz-oitem" th:each="i : ${o.items}">
+                    <span class="mz-ocard-pic">
+                        <img th:if="${i.medicine != null and i.medicine.imageUrl != null}" th:src="@{${i.medicine.imageUrl}}" alt="" loading="lazy" data-mz-hide-broken>
+                        <i class="bi" th:classappend="${i.medicine != null} ? ${i.medicine.icon} : 'bi-capsule'" aria-hidden="true"></i></span>
+                    <span class="mz-oitem-text">
+                        <strong th:text="${i.medicineName}">Medicine</strong>
+                        <small><span th:text="'₹' + ${i.unitPrice} + ' × ' + ${i.quantity}"></span><span
+                            th:if="${!#lists.isEmpty(i.sortedMembers)}" th:text="' · For ' + ${i.membersLabel}"></span></small>
+                        <small th:unless="${i.returnable}">Non-returnable</small>
+                    </span>
+                    <strong th:text="${o.exchange} ? 'Exchange' : '₹' + ${#numbers.formatDecimal(i.lineTotal, 1, 'COMMA', 2, 'POINT')}">₹0</strong>
+                </div>
+            </section>
             <!-- Phones and the app: smaller text and padding so all four columns fit (medizon.css, .mz-order-lines) -->
             <div class="mz-panel-flush table-responsive">
-                <table class="table align-middle mb-0 mz-order-lines">
+                <table class="table align-middle mb-0 mz-order-lines" th:classappend="${inApp == true and !adminView} ? 'mz-obill'">
                     <thead><tr><th>Medicine</th><th>Price</th><th>Packs</th><th class="text-end">Amount</th></tr></thead>
                     <tbody>
                     <tr th:each="i : ${o.items}">

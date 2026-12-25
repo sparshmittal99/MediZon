@@ -50,6 +50,9 @@
 
         <div class="mb-4">
             <label class="form-label fw-semibold" for="images">Photos <span class="text-muted fw-normal" th:text="'(optional, up to ' + ${maxImages} + ')'">(optional)</span></label>
+            <label class="mz-drop is-row" for="images" th:if="${inApp == true}">
+                <i class="bi bi-camera" aria-hidden="true"></i><span><strong>Add photos</strong>
+                <small>Camera or gallery</small></span></label>
             <input class="form-control" type="file" id="images" name="images" accept="image/jpeg,image/png,image/webp,image/gif" multiple
                    data-mz-return-photos th:attr="data-max=${maxImages}">
             <div class="form-text">A photo of the medicine, packaging or invoice helps us sort it out faster.</div>

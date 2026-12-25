@@ -67,7 +67,10 @@
                     </ul>
                     <form th:action="@{/prescriptions}" method="post" enctype="multipart/form-data" class="mz-rx-upload" data-mz-ai-busy>
                         <input type="hidden" name="returnTo" value="checkout">
-                        <input class="form-control" type="file" name="file" accept=".jpg,.jpeg,.png,.pdf" multiple required
+                        <label class="mz-drop is-row" data-mz-upload for="rxFile" th:if="${inApp == true}">
+                            <i class="bi bi-camera" aria-hidden="true"></i><span><strong>Upload a prescription</strong>
+                            <small>Photo or PDF, up to 5 MB each</small></span></label>
+                        <input class="form-control" id="rxFile" type="file" name="file" accept=".jpg,.jpeg,.png,.pdf" multiple required
                                aria-label="Prescription files">
                         <button class="btn btn-outline-primary" type="submit">Upload</button>
                     </form>

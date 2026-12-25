@@ -3,6 +3,7 @@ package com.medizon.config;
 import tools.jackson.databind.json.JsonMapper;
 import com.medizon.api.ApiErrors;
 import com.medizon.monitoring.RequestMonitorFilter;
+import com.medizon.web.GlobalModelAdvice;
 import jakarta.servlet.RequestDispatcher;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -38,7 +39,11 @@ public class AppErrorController extends BasicErrorController {
 
     @Override
     public ModelAndView errorHtml(HttpServletRequest request, HttpServletResponse response) {
-        if (!isApi(request)) return super.errorHtml(request, response);
+        if (!isApi(request)) {
+            ModelAndView page = super.errorHtml(request, response);
+            page.addObject("inApp", GlobalModelAdvice.isApp(request));   // the Android app has its own version of the page
+            return page;
+        }
         HttpStatus status = getStatus(request);
         response.setStatus(status.value());
         // Spring's own mapper, so dates and field order match the other API responses

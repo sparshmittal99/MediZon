@@ -7,7 +7,6 @@ import android.content.ActivityNotFoundException
 import android.content.Context
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.content.res.ColorStateList
 import android.content.res.Configuration
 import android.graphics.Bitmap
 import android.net.ConnectivityManager
@@ -34,7 +33,6 @@ import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
-import android.widget.ProgressBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.OnBackPressedCallback
@@ -75,6 +73,8 @@ class MainActivity : AppCompatActivity() {
         /** True while MainActivity is resumed (push messages are then shown live by the page). */
         @Volatile var foreground = false
         private const val SPLASH_MS = 1100L
+        private const val SPLASH_LINE_MS = 1600L     // each line of text on the start screen
+        private const val SPLASH_MAX_MS = 15000L     // then show whatever has loaded
         private const val AUTO_RETRY_MS = 8000L
         val baseHost: String = (Uri.parse(BuildConfig.BASE_URL).host ?: "").lowercase()
 
@@ -108,7 +108,6 @@ class MainActivity : AppCompatActivity() {
         private set
 
     private lateinit var webView: WebView
-    private lateinit var progress: ProgressBar
     private lateinit var errorView: View
     private lateinit var errorTitle: TextView
     private lateinit var errorBody: TextView
@@ -127,7 +126,8 @@ class MainActivity : AppCompatActivity() {
     private var updateRequested = false
 
     private var splashDone = false
-    private var pageLoading = false
+    private var splashMinOver = false     // the start screen has been up long enough to be seen
+    private var firstPageReady = false    // the first page (or the offline screen) is there to show
     private var mainFrameError = false
     private var lastRequestedUrl: String = BuildConfig.BASE_URL + "/"
 
@@ -245,7 +245,6 @@ class MainActivity : AppCompatActivity() {
 
         setContentView(R.layout.activity_main)
         webView = findViewById(R.id.webView)
-        progress = findViewById(R.id.progress)
         errorView = findViewById(R.id.errorView)
         errorTitle = findViewById(R.id.errorTitle)
         errorBody = findViewById(R.id.errorBody)
@@ -488,7 +487,30 @@ class MainActivity : AppCompatActivity() {
         }
         val sinceProcessStart = SystemClock.uptimeMillis() - Process.getStartUptimeMillis()
         val delay = if (sinceProcessStart in 0..SPLASH_MS) SPLASH_MS - sinceProcessStart else SPLASH_MS
-        splashView.postDelayed({ dismissSplash() }, delay.coerceAtLeast(250))
+        splashView.postDelayed({ splashMinOver = true; if (firstPageReady) dismissSplash() }, delay.coerceAtLeast(250))
+        splashView.postDelayed({ dismissSplash() }, SPLASH_MAX_MS)
+        talkOnSplash(findViewById(R.id.splashText), 0)
+    }
+
+    /** The start screen says what's being fetched, one line at a time, instead of a spinner. */
+    private fun talkOnSplash(text: TextView, line: Int) {
+        val lines = intArrayOf(R.string.splash_line_1, R.string.splash_line_2, R.string.splash_line_3, R.string.splash_slow)
+        if (splashDone || line >= lines.size) return
+        text.setText(lines[line])
+        if (!AppSettings.reduceMotion(this)) {
+            text.alpha = 0f
+            text.translationY = 8 * resources.displayMetrics.density
+            text.animate().alpha(1f).translationY(0f).setDuration(260).start()
+        }
+        // The last one admits it's slow, so it waits longer
+        splashView.postDelayed({ talkOnSplash(text, line + 1) }, if (line == lines.size - 2) SPLASH_LINE_MS * 3 else SPLASH_LINE_MS)
+    }
+
+    /** The first page (or the offline screen) can be seen: the start screen makes way for it. */
+    private fun firstPageReady() {
+        if (firstPageReady) return
+        firstPageReady = true
+        if (splashMinOver) dismissSplash()
     }
 
     private fun dismissSplash() {
@@ -502,7 +524,6 @@ class MainActivity : AppCompatActivity() {
             splashView.visibility = View.GONE
             askNotificationsOnFirstRun()
         }.start()
-        updateProgress()
     }
 
     private fun askNotificationsOnFirstRun() {
@@ -576,18 +597,17 @@ class MainActivity : AppCompatActivity() {
             if (host != baseHost) setPageStatusColor(null)
             currentUrl = url
             mainFrameError = false
-            pageLoading = true
-            updateProgress()
         }
 
         override fun onPageFinished(view: WebView, url: String?) {
             currentUrl = url
-            pageLoading = false
-            updateProgress()
+            firstPageReady()
             if (!mainFrameError) hideError()
             retryButton.isEnabled = true
             retryButton.setText(R.string.try_again)
         }
+
+        override fun onPageCommitVisible(view: WebView, url: String?) = firstPageReady()
 
         override fun doUpdateVisitedHistory(view: WebView, url: String?, isReload: Boolean) {
             currentUrl = url
@@ -788,10 +808,6 @@ class MainActivity : AppCompatActivity() {
         }
     }
 
-    private fun updateProgress() {
-        progress.visibility = if (splashDone && pageLoading) View.VISIBLE else View.GONE
-    }
-
     // ---------------------------------------------------------------- error view
 
     private fun isOnline(): Boolean {
@@ -809,6 +825,7 @@ class MainActivity : AppCompatActivity() {
             errorBody.setText(R.string.offline_body)
         }
         errorView.visibility = View.VISIBLE
+        firstPageReady()
         retryButton.isEnabled = true
         retryButton.setText(R.string.try_again)
         setPageStatusColor(null)
@@ -1142,8 +1159,6 @@ class MainActivity : AppCompatActivity() {
         errorView.setBackgroundColor(bg)
         errorTitle.setTextColor(ContextCompat.getColor(this, R.color.mz_text))
         errorBody.setTextColor(ContextCompat.getColor(this, R.color.mz_text2))
-        val accent = ContextCompat.getColor(this, R.color.mz_accent)
-        progress.indeterminateTintList = ColorStateList.valueOf(accent)
         statusAnimator?.cancel()
         if (locked) return   // the lock screen keeps its own green
         window.statusBarColor = pageStatusColor ?: ContextCompat.getColor(this, R.color.mz_header)

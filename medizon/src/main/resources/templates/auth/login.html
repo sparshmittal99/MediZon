@@ -7,8 +7,8 @@
 
 <main class="container">
     <div class="mz-auth mz-panel">
-        <h1 class="h3 mb-1">Sign in</h1>
-        <p class="text-muted mb-4">Welcome back to MediZon.</p>
+        <h1 class="h3 mb-1" th:text="${inApp == true} ? 'Welcome back' : 'Sign in'">Sign in</h1>
+        <p class="text-muted mb-4" th:text="${inApp == true} ? 'Sign in to order, track and never miss a dose.' : 'Welcome back to MediZon.'">Welcome back to MediZon.</p>
 
         <div th:if="${param.error}" class="alert alert-danger" data-mz-popup>That email and password don't match. Try again.</div>
         <div th:if="${param.locked}" class="alert alert-danger" data-mz-popup>Too many wrong passwords. Wait 15 minutes, then try again.</div>

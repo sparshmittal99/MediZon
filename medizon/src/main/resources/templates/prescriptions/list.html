@@ -16,6 +16,10 @@
                     pharmacist approves one, its medicines go into your cart automatically.</p>
                 <div class="mb-3">
                     <label class="form-label" for="file">Photos or PDFs</label>
+                    <!-- Android app: a tap area; picking files uploads them straight away (app.js) -->
+                    <label class="mz-drop" data-mz-upload for="file" th:if="${inApp == true}">
+                        <i class="bi bi-camera" aria-hidden="true"></i><strong>Take a photo or choose a file</strong>
+                        <small>JPG, PNG or PDF, up to 5 MB each</small></label>
                     <input class="form-control" id="file" type="file" name="file" accept=".jpg,.jpeg,.png,.pdf" multiple required>
                     <div class="form-text" th:text="'One file per prescription, up to ' + ${maxFiles} + ' at once (e.g. for several family members). JPG, PNG or PDF, up to 5 MB each. The doctor, patient, date and signature must be visible.'">
                         One file per prescription.</div>
