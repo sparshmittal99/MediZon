@@ -7,6 +7,10 @@
 
 <!-- Banners -->
 <section class="mz-hero-banners" aria-label="Offers and features">
+    <!-- Android app: one background behind the header, the address and the banner; app.js cross-fades it as banners change -->
+    <div class="mz-stage-bg" th:if="${inApp == true}" aria-hidden="true">
+        <i class="mz-banner-deals is-on"></i><i class="mz-banner-remind"></i><i class="mz-banner-delivery"></i><i class="mz-banner-rx"></i>
+    </div>
     <div id="mzBanners" class="carousel slide" data-bs-ride="carousel" data-bs-interval="6000">
         <div class="carousel-indicators">
             <button type="button" data-bs-target="#mzBanners" data-bs-slide-to="0" class="active" aria-current="true" aria-label="Offers"></button>

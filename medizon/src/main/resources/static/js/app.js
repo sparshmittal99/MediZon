@@ -344,6 +344,9 @@
             // The search button: a lighter shade that goes with this banner
             const accent = varOf(item, '--mz-banner-accent');
             if (accent) document.body.style.setProperty('--mz-accent', accent);
+            // The background behind header and banner fades to this banner's colours as one piece
+            const at = [...carousel.querySelectorAll('.carousel-item')].indexOf(item);
+            document.querySelectorAll('.mz-stage-bg > i').forEach((layer, i) => layer.classList.toggle('is-on', i === at));
             sendColor();
         };
         if (carousel) {

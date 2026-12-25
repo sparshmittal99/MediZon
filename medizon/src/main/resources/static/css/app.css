@@ -116,7 +116,7 @@ html body .mz-nav, html body.mz-home .mz-locbar { background-color: var(--mz-hea
 
 /* Search bar, modern-app style, the same in the full header and the compact bar: one white bar (the form's own
    background - the text box and both buttons are see-through, so there's a single uniform white) with the magnifier
-   on the left and the voice search mic on the right. Only the two icons change colour: the header's (the banner's on
+   on the left and the voice search mic on the right. Only the icons change colour: the header's (the banner's on
    home, brand green in the compact bar). The bar stays plain white in dark mode too, with dark text. */
 html .mz-search, html[data-theme="dark"] .mz-search { align-items: stretch; background: #fff; }
 html .mz-search .form-control, html .mz-search .form-control:focus, html .mz-search .form-control:-webkit-autofill,
@@ -125,7 +125,7 @@ html[data-theme="dark"] .mz-search .form-control, html[data-theme="dark"] .mz-se
 html .mz-search .form-control::placeholder, html[data-theme="dark"] .mz-search .form-control::placeholder { color: #6B7F78; }
 .mz-search .mz-search-go, .mz-search .mz-search-mic, .mz-search .mz-search-cam { width: 2.6rem; font-size: 1.1rem; }
 .mz-search .mz-search-cam { padding: 0; font-size: 1.2rem; }
-html[data-theme="dark"] .mz-nav .mz-search .mz-search-cam { color: #0E6B57; }   /* the bar stays white in dark mode */
+html body .mz-nav .mz-search .mz-search-cam { color: var(--mz-head); }   /* like the other two icons, in dark mode too */
 .mz-search .mz-search-go { padding-left: .35rem; }
 .mz-search .mz-search-mic { padding-right: .35rem; font-size: 1.2rem; }
 html .mz-search button, html .mz-search button:hover, html .mz-search button:active, html .mz-search button:focus,
@@ -137,13 +137,32 @@ html .mz-search button:active { opacity: .6; }
 /* While typing: a ring in the header's light matching shade (follows the banner on home, mint in the compact bar) */
 html .mz-search:focus-within, html[data-theme="dark"] .mz-search:focus-within { box-shadow: 0 0 0 3px var(--mz-accent); }
 /* ---------- Home: the header takes the colour of the banner showing (app.js), like shopping apps ----------
-   Each banner's top edge fades from that same colour, so header and banner read as one surface. */
-.mz-banner-deals { --mz-banner-top: #0A4E40; --mz-banner-accent: #7CE0B4; }
-.mz-banner-remind { --mz-banner-top: #2E2366; --mz-banner-accent: #C6C3FF; }
-.mz-banner-delivery { --mz-banner-top: #7A3E00; --mz-banner-accent: #FFCF85; }
-.mz-banner-rx { --mz-banner-top: #123A5C; --mz-banner-accent: #9ED3FF; }
-.mz-home .mz-banner::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3rem; pointer-events: none;
-    background: linear-gradient(180deg, var(--mz-banner-top) 0%, transparent 100%); }
+   Header, address and banner sit on one background (.mz-stage-bg, in index.html): the banner's colour at the top,
+   opening into its brighter shades at the bottom. It cross-fades as a whole; only the banner's words and art slide. */
+.mz-banner-deals { --mz-banner-top: #0A4E40; --mz-banner-mid: #0E6B57; --mz-banner-end: #2BA36B; --mz-banner-accent: #7CE0B4; }
+.mz-banner-remind { --mz-banner-top: #2E2366; --mz-banner-mid: #5250C2; --mz-banner-end: #8C8CF0; --mz-banner-accent: #C6C3FF; }
+.mz-banner-delivery { --mz-banner-top: #7A3E00; --mz-banner-mid: #B0630F; --mz-banner-end: #F0B256; --mz-banner-accent: #FFCF85; }
+.mz-banner-rx { --mz-banner-top: #123A5C; --mz-banner-mid: #1F6598; --mz-banner-end: #4FA3D9; --mz-banner-accent: #9ED3FF; }
+.mz-stage-bg { display: none; }
+@media (max-width: 991.98px) {
+    .mz-hero-banners { position: relative; }
+    /* Fixed to the banner's bottom edge and taller than all that's above it, so it needs no measuring */
+    .mz-stage-bg { display: block; position: absolute; z-index: -1; left: 0; right: 0; bottom: 0; height: 60rem; pointer-events: none; }
+    .mz-stage-bg > i { position: absolute; inset: 0; opacity: 0; transition: opacity .6s ease;
+        background: radial-gradient(24rem 15rem at 105% 100%, var(--mz-banner-end), transparent) bottom / 100% 24rem no-repeat,
+            linear-gradient(180deg, var(--mz-banner-top) 12%, var(--mz-banner-mid) 100%) bottom / 100% 21rem no-repeat, var(--mz-banner-top); }
+    /* The layer leaving stays solid until the new one covers it, so the page never shows through */
+    .mz-stage-bg > i.is-on { z-index: 1; opacity: 1; }
+    .mz-stage-bg > i:not(.is-on) { transition: opacity 0s .6s; }
+    html body.mz-home .mz-banner, html body.mz-home .mz-locbar, html body.mz-home .mz-nav:not(.is-compact) { background: none; }
+    html body.mz-home .mz-nav { transition: background-color .15s ease; }
+    .mz-home .mz-banner { overflow: visible; }   /* the art isn't cut at the slide's edge while it moves; the carousel still clips it */
+}
+@media (min-width: 992px) {
+    .mz-home .mz-banner::before { content: ""; position: absolute; top: 0; left: 0; right: 0; height: 3rem; pointer-events: none;
+        background: linear-gradient(180deg, var(--mz-banner-top) 0%, transparent 100%); }
+}
+html[data-motion="reduce"] .mz-stage-bg > i { transition: none !important; }
 
 /* "Delivers to" as a soft pill on the same colour, instead of a strip of its own */
 .mz-home .mz-locbar { padding: 0 0 .65rem; }
