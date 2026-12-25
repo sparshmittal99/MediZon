@@ -13,12 +13,13 @@ class EmailSenderTest {
     void eachKindOfEmailHasItsOwnSender() {
         assertThat(NotificationService.senderFor(NotificationType.ORDER_UPDATE, "Payment received")).isEqualTo(PAYMENTS);
         assertThat(NotificationService.senderFor(NotificationType.ORDER_UPDATE, "Paid with MediZon Money")).isEqualTo(PAYMENTS);
-        assertThat(NotificationService.senderFor(NotificationType.ORDER_UPDATE, "Payment refunded")).isEqualTo(REFUNDS);
+        assertThat(NotificationService.senderFor(NotificationType.ORDER_UPDATE, "Money added")).isEqualTo(PAYMENTS);
+        assertThat(NotificationService.senderFor(NotificationType.ORDER_UPDATE, "Payment refunded")).isEqualTo(PAYMENTS);
         assertThat(NotificationService.senderFor(NotificationType.ORDER_UPDATE, "Order cancelled")).isEqualTo(STORE);
-        assertThat(NotificationService.senderFor(NotificationType.ORDER_UPDATE, "Refund initiated")).isEqualTo(REFUNDS);
+        assertThat(NotificationService.senderFor(NotificationType.ORDER_UPDATE, "Refund initiated")).isEqualTo(PAYMENTS);
         assertThat(NotificationService.senderFor(NotificationType.RETURN_UPDATE, "Return approved")).isEqualTo(RETURNS);
-        assertThat(NotificationService.senderFor(NotificationType.RETURN_UPDATE, "Refund processed")).isEqualTo(REFUNDS);
-        assertThat(NotificationService.senderFor(NotificationType.RETURN_UPDATE, "Refund added to MediZon Money")).isEqualTo(REFUNDS);
+        assertThat(NotificationService.senderFor(NotificationType.RETURN_UPDATE, "Refund processed")).isEqualTo(PAYMENTS);
+        assertThat(NotificationService.senderFor(NotificationType.RETURN_UPDATE, "Refund added to MediZon Money")).isEqualTo(PAYMENTS);
         assertThat(NotificationService.senderFor(NotificationType.SUPPORT_UPDATE, "New reply on T1")).isEqualTo(SUPPORT);
         assertThat(NotificationService.senderFor(NotificationType.PRESCRIPTION_UPDATE, "Prescription used up")).isEqualTo(NOREPLY);
         assertThat(NotificationService.senderFor(NotificationType.PRESCRIPTION_UPDATE, "Your digital prescription is ready")).isEqualTo(PHARMACIST);
@@ -34,7 +35,6 @@ class EmailSenderTest {
         ReflectionTestUtils.setField(mail, "mailDomain", "medizon.dpdns.org");
         assertThat(mail.fromFor(STORE)).isEqualTo("MediZon Store <store@medizon.dpdns.org>");
         assertThat(mail.fromFor(RETURNS)).isEqualTo("MediZon Returns <return@medizon.dpdns.org>");
-        assertThat(mail.fromFor(REFUNDS)).isEqualTo("MediZon Refunds <refund@medizon.dpdns.org>");
         assertThat(mail.fromFor(PAYMENTS)).isEqualTo("MediZon Payments <payments@medizon.dpdns.org>");
         assertThat(mail.fromFor(SUPPORT)).isEqualTo("MediZon Support <support@medizon.dpdns.org>");
         assertThat(mail.fromFor(NOREPLY)).isEqualTo("MediZon <noreply@medizon.dpdns.org>");

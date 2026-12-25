@@ -61,7 +61,7 @@ class PhoneNotificationTest {
         service.notify(customer, NotificationType.ORDER_UPDATE, "Order cancelled", "Order MZ1 is now cancelled.", "/orders/x");
         verify(email, never()).sendTemplate(any(), any(), any(), any(), any(), any());
         service.notify(customer, NotificationType.ORDER_UPDATE, "Refund initiated", "Rs 120 is going back to your UPI.", "/orders/x");
-        verify(email).sendTemplate(eq(EmailService.Sender.REFUNDS), eq("a@b.c"), contains("Refund initiated"), eq("emails/notification"), any(), any());
+        verify(email).sendTemplate(eq(EmailService.Sender.PAYMENTS), eq("a@b.c"), contains("Refund initiated"), eq("emails/notification"), any(), any());
     }
 
     @Test

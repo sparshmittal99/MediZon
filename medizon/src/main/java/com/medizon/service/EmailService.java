@@ -34,7 +34,7 @@ public class EmailService {
     public enum Sender {
         STORE("MediZon Store", "store"),
         RETURNS("MediZon Returns", "return"),
-        REFUNDS("MediZon Refunds", "refund"),
+        /** Everything about money: payments, MediZon Money and refunds. */
         PAYMENTS("MediZon Payments", "payments"),
         SUPPORT("MediZon Support", "support"),
         /** Prescription reviews, digital prescriptions and the pharmacist's consultation chat. */

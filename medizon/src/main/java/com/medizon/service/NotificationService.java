@@ -163,8 +163,8 @@ public class NotificationService {
     }
 
     /**
-     * Which address an emailed alert comes from: support@ for the support desk, refund@ for anything refunded,
-     * return@ for returns, payments@ for money received, pharmacist@ for prescription news (except "used up", which
+     * Which address an emailed alert comes from: support@ for the support desk, payments@ for anything about
+     * money (payments, MediZon Money, refunds), return@ for other return news, pharmacist@ for prescription news (except "used up", which
      * stays noreply@), store@ for other order news, noreply@ for the rest.
      */
     static EmailService.Sender senderFor(NotificationType type, String title) {
@@ -173,10 +173,10 @@ public class NotificationService {
             case SUPPORT_UPDATE, SUPPORT_TICKET -> EmailService.Sender.SUPPORT;
             case PRESCRIPTION_UPDATE -> t.contains("used up") ? EmailService.Sender.NOREPLY : EmailService.Sender.PHARMACIST;
             case ORDER_UPDATE -> t.startsWith("prescription") ? EmailService.Sender.PHARMACIST
-                    : t.contains("refund") ? EmailService.Sender.REFUNDS
-                    : t.startsWith("payment") || t.startsWith("paid") ? EmailService.Sender.PAYMENTS
+                    : t.contains("refund") || t.contains("money") || t.startsWith("payment") || t.startsWith("paid")
+                            ? EmailService.Sender.PAYMENTS
                     : EmailService.Sender.STORE;
-            case RETURN_UPDATE -> t.contains("refund") ? EmailService.Sender.REFUNDS : EmailService.Sender.RETURNS;
+            case RETURN_UPDATE -> t.contains("refund") ? EmailService.Sender.PAYMENTS : EmailService.Sender.RETURNS;
             default -> EmailService.Sender.NOREPLY;
         };
     }

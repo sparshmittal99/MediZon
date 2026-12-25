@@ -737,7 +737,7 @@ public class OrderService {
                         + (next == OrderStatus.OUT_FOR_DELIVERY ? " Our delivery partner is out for delivery with your package." : "")
                         + (next == OrderStatus.DELIVERED ? " Tell us how it went with a quick review." : ""),
                 o.getCustomerPath());
-        // The refund is its own alert, emailed from the refunds address like a return's refund (the order email
+        // The refund is its own alert, emailed from the payments address like a return's refund (the order email
         // for the cancellation only says the order is cancelled)
         if (refunded) {
             notifications.notify(o.getUser(), NotificationType.ORDER_UPDATE, "Refund initiated", refundMessage(o, onlineBack, walletBack),
