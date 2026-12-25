@@ -340,7 +340,8 @@ details:not(.mz-faq-item) > summary { display: inline-flex; align-items: center;
 details > summary::-webkit-details-marker { display: none; }
 .mz-wallet-card { background: linear-gradient(135deg, #0B3B31, #14806A); color: #fff; }
 .mz-w-form:has(.display-6) > .mz-panel:first-of-type { position: relative; overflow: hidden; background: #0E5A4A; color: #fff; }
-.mz-w-form:has(.display-6) > .mz-panel:first-of-type::after { content: ""; position: absolute; right: -2.5rem; top: -3rem; width: 10rem; height: 10rem; border-radius: 50%; background: rgba(255, 255, 255, .08); }
+.mz-w-form:has(.display-6) > .mz-panel:first-of-type::after { content: ""; position: absolute; right: -2.5rem; top: -3rem; width: 10rem; height: 10rem; border-radius: 50%; background: rgba(255, 255, 255, .08); pointer-events: none; }
+.mz-w-form .mz-wallet-add, .mz-w-form .mz-wallet-add:active, .mz-w-form .mz-wallet-add:focus { border-color: #fff; background: #fff; color: #0B4A3B; }
 .mz-w-form:has(.display-6) > .mz-panel:first-of-type .text-muted { color: rgba(255, 255, 255, .82) !important; }
 .mz-w-form .display-6 { font-size: 2.4rem; font-weight: 800 !important; }
 .mz-order-note { border: 0; border-radius: .9rem; }

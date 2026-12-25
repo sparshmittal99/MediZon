@@ -17,7 +17,7 @@ import java.util.Map;
  * The payment page's calls. Online: {@code /pay} opens a payment with the gateway that takes the method, then
  * {@code /pay/confirm} (Razorpay) or {@code /upi/approve} (MediZon UPI) places the orders once it's paid, and
  * {@code /pay/status} finds out when the browser couldn't hear back. Pay on delivery and MediZon Money: {@code /place}.
- * Each answers where to go next.
+ * Each answers where to go next. Adding money to MediZon Money opens in {@link WalletApi} and is confirmed here too.
  */
 @RestController
 @RequestMapping("/api/checkout")
@@ -56,7 +56,7 @@ public class CheckoutApi {
     @PostMapping("/pay/status")
     public PaymentService.Check status(@RequestBody Paid p, HttpSession session) {
         PaymentService.Check c = paymentService.check(currentUser.get(), p.orderId());
-        if (c.placed() != null) session.removeAttribute(OrderController.COUPON);
+        if (c.placed() != null) placed(c.placed(), session);
         return c;
     }
 
@@ -78,7 +78,8 @@ public class CheckoutApi {
     }
 
     private static PaymentService.Placed placed(PaymentService.Placed placed, HttpSession session) {
-        session.removeAttribute(OrderController.COUPON);
+        // Money added to MediZon Money places no order: the promo stays with the cart
+        if (!placed.orderNumbers().isEmpty()) session.removeAttribute(OrderController.COUPON);
         return placed;
     }
 

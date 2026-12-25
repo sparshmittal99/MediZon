@@ -28,7 +28,6 @@
                 <span class="mz-order-tab-count" th:text="${counts.get(t)}">0</span>
             </a>
         </nav>
-        <p class="small text-muted mt-n2 mb-3" th:text="'Your newest ' + ${limit} + (${tab == 'returns'} ? ' returns requested' : ' orders placed') + ' in ' + ${period.label} + '.'"></p>
 
         <!-- Pending, completed, cancelled -->
         <th:block th:unless="${tab == 'returns'}">

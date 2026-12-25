@@ -191,7 +191,7 @@ public class SecurityConfig {
                 .requestMatchers("/support/attachments/**").authenticated()   // the customer or the staff on the ticket (SupportService)
                 // Shopping and dose reminders are for customers; admin accounts only run the store.
                 // The assistant API is open to both roles; each role gets its own actions in AssistantTools.
-                .requestMatchers("/cart/**", "/api/cart/**", "/api/orders/**", "/api/checkout/**", "/checkout", "/checkout/**", "/wallet", "/orders/**", "/plans/**",
+                .requestMatchers("/cart/**", "/api/cart/**", "/api/orders/**", "/api/checkout/**", "/checkout", "/checkout/**", "/wallet", "/wallet/**", "/api/wallet/**", "/orders/**", "/plans/**",
                         "/prescriptions/**", "/support", "/support/**", "/members/**", "/addresses/**", "/billing-address/**", "/notifications/settings", "/notifications/devices/**",
                         "/stock-alerts/**", "/api/stock-alerts/**", "/health-summary", "/health-summary/**").hasRole("CUSTOMER")
                 .anyRequest().authenticated())

@@ -47,7 +47,7 @@ public class AppPageCache implements HandlerInterceptor {
     static final String CACHE_CONTROL = "private, no-cache";
 
     /** Views never kept: payment in progress, one-time codes, sign-in forms with single-use values. */
-    private static final List<String> NEVER = List.of("auth/", "checkout", "payment", "account-two-factor",
+    private static final List<String> NEVER = List.of("auth/", "checkout", "payment", "wallet-add", "account-two-factor",
             "account-backup-codes", "error", "pdf/", "emails/");
 
     /** Viewer state a page shows that has no change version: where orders go, the language. */

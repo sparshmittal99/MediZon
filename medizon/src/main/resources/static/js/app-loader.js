@@ -40,6 +40,7 @@
         [/^\/addresses\/.+$/, 'form', 'Delivery address', 'bi-geo-alt', ['Getting the address form ready']],
         [/^\/billing-address$/, 'form', 'Billing address', 'bi-receipt', ['Opening your billing address']],
         [/^\/members$/, 'list', 'Family members', 'bi-people', ['Getting the family together']],
+        [/^\/wallet\/add$/, 'form', 'Add money', 'bi-wallet2', ['Setting up secure payment', 'Getting your payment options']],
         [/^\/wallet$/, 'list', 'MediZon Money', 'bi-wallet2', ['Checking your balance', 'Getting recent activity']],
         [/^\/notifications$/, 'list', 'Notifications', 'bi-bell', ['Checking what’s new']],
         [/^\/notifications\/settings$/, 'form', 'Alerts on this device', 'bi-phone-vibrate', ['Checking this device’s alerts']],
@@ -151,7 +152,7 @@
         if (find) find.textContent = o.query || 'Search medicines, salts or brands';
         // The bottom tabs stay in view, except where the next screen has none
         const tabs = document.querySelector('.mz-tabbar');
-        const covers = auth || kind === 'checkout' || o.title === 'Payment' || !tabs || !tabs.offsetHeight;
+        const covers = auth || kind === 'checkout' || o.title === 'Payment' || o.title === 'Add money' || !tabs || !tabs.offsetHeight;
         box.style.bottom = covers ? '0' : tabs.offsetHeight + 'px';
         if (covers) box.classList.add('is-over');
         document.body.appendChild(box);

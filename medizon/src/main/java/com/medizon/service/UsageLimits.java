@@ -23,7 +23,8 @@ public class UsageLimits {
         PRESCRIPTION_UPLOAD(20, Duration.ofDays(1), "You've uploaded a lot of prescriptions today. Please try again tomorrow, or contact support."),
         PRESCRIPTION_SCAN(10, Duration.ofDays(1), "You've asked us to read prescriptions again many times today. Please try again tomorrow."),
         SUPPORT_ATTACHMENT(30, Duration.ofDays(1), "You've attached a lot of photos today. Please describe the problem in words, or try again tomorrow."),
-        CHECKOUT_PAYMENT(10, Duration.ofHours(1), "Too many payment attempts. Please wait a while before trying again.");
+        CHECKOUT_PAYMENT(10, Duration.ofHours(1), "Too many payment attempts. Please wait a while before trying again."),
+        WALLET_TOP_UP(10, Duration.ofHours(1), "Too many payment attempts. Please wait a while before trying again.");
 
         final int max;
         final Duration window;

@@ -103,7 +103,7 @@ public class MediZonUpiGateway implements PaymentGateway {
     public Paid confirm(String orderId, String paymentId, String signature) {
         Request r = requests.get(orderId);
         if (r == null || r.paid() == null) {
-            throw new BusinessException("Your UPI payment hasn't been approved, so no order was placed. Please try again.");
+            throw new BusinessException("Your UPI payment hasn't been approved. Please try again.");
         }
         return r.paid();
     }

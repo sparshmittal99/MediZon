@@ -1607,7 +1607,22 @@ html.translated-ltr h1, html.translated-ltr h2, html.translated-ltr h3, html.tra
 
 .mz-pay-wallet { cursor: pointer; }
 .mz-pay-wallet:has(input:checked) { border-color: var(--mz-green); background: linear-gradient(90deg, var(--mz-mint), #fff 70%); }
-.mz-pay-wallet.is-off { cursor: default; opacity: .7; }
+/* Empty: the whole row opens MediZon Money, like "Apply coupon ›" */
+.mz-pay-wallet.is-empty { position: relative; }
+.mz-pay-wallet.is-empty > a { color: inherit; text-decoration: none; }
+.mz-pay-wallet.is-empty:hover { border-color: #A9C9BB; }
+.mz-pay-more { margin-left: .35rem; color: var(--mz-muted); font-size: .85em; }
+/* Add money: the amount, large, with common amounts under it */
+.mz-topup { display: block; padding: 1.25rem 1.4rem; }
+.mz-topup-label { display: block; font-weight: 600; }
+.mz-topup-field { display: flex; align-items: baseline; gap: .4rem; margin: .35rem 0 1rem; border-bottom: 2px solid var(--mz-line); font-size: 2.4rem; font-weight: 800; }
+.mz-topup-field:focus-within { border-color: var(--mz-green); }
+.mz-topup-field input { flex: 1; min-width: 0; padding: .1rem 0; border: 0; outline: 0; background: none; color: var(--mz-ink); font: inherit; letter-spacing: -.01em; }
+.mz-topup-field input::placeholder { color: var(--mz-muted); opacity: .45; }
+.mz-topup-chips { display: flex; flex-wrap: wrap; gap: .5rem; margin-bottom: .8rem; }
+.mz-topup-chips button { min-height: 2.5rem; padding: 0 1rem; border: 1px solid var(--mz-line); border-radius: 2rem; background: none; color: var(--mz-ink); font-weight: 600; }
+.mz-topup-chips button:hover { border-color: var(--mz-green); }
+.mz-topup-chips button[aria-pressed="true"] { border-color: var(--mz-green); background: var(--mz-mint); color: var(--mz-green-ink); }
 .mz-pay-wallet .form-check-input { width: 2.6rem; height: 1.4rem; cursor: pointer; }
 .mz-pay-wallet .form-check-input:checked { background-color: var(--mz-green); border-color: var(--mz-green); }
 

@@ -33,8 +33,9 @@ class PaymentServiceRaceTest {
     private final OrderRepository orders = mock(OrderRepository.class);
     private final OrderService orderService = mock(OrderService.class);
     private final NotificationService notifications = mock(NotificationService.class);
+    private final WalletService wallet = mock(WalletService.class);
     private final PaymentService service = new PaymentService(gateways, mock(RazorpayGateway.class), mock(MediZonUpiGateway.class),
-            payments, orders, orderService, notifications, mock(OrderSettingsService.class), mock(StockHoldService.class));
+            payments, orders, orderService, notifications, mock(OrderSettingsService.class), mock(StockHoldService.class), wallet);
 
     private final User user = new User();
     private final CheckoutPayment payment = new CheckoutPayment();

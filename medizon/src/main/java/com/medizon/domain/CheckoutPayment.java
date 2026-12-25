@@ -11,6 +11,7 @@ import java.time.LocalDateTime;
 /**
  * An online payment for a cart, before any order exists: what the customer chose on the payment page, so the orders
  * are placed exactly as chosen once the gateway confirms the money. A payment that can't become orders is refunded.
+ * Also money being added to MediZon Money ({@link #walletTopUp}), which has no cart and becomes a wallet credit.
  */
 @Entity
 @Table(name = "checkout_payments", indexes = @Index(columnList = "status, createdAt"))
@@ -52,6 +53,10 @@ public class CheckoutPayment {
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 20)
     private PaymentMethod method;
+
+    /** Adds money to MediZon Money instead of paying for a cart: {@link #amount} less {@link #paymentFee} is credited. */
+    @Column(nullable = false, columnDefinition = "boolean not null default false")
+    private boolean walletTopUp;
 
     private Long addressId;
 

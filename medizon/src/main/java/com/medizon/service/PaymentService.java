@@ -41,6 +41,9 @@ import java.util.stream.Collectors;
  *
  * <p>While the customer pays, the cart's packs are held for them ({@link StockHoldService}), so nobody else can buy the
  * last ones meanwhile; one paid after its hold ran out is placed if the stock is still there, else refunded.
+ *
+ * <p>Money added to MediZon Money ({@link #openTopUp}) is paid and confirmed the same way, by the same paths; it's
+ * credited to the wallet, once, where a cart's payment places orders.
  */
 @Slf4j
 @Service
@@ -54,6 +57,11 @@ public class PaymentService {
     /** How often the cart and checkout pages may ask the gateway about the same open payment. */
     private static final Duration RECHECK = Duration.ofSeconds(30);
 
+    /** The least and most a customer can add to MediZon Money at a time, and the most it can then hold. */
+    public static final BigDecimal MIN_TOP_UP = new BigDecimal("10");
+    public static final BigDecimal MAX_TOP_UP = new BigDecimal("10000");
+    static final BigDecimal MAX_BALANCE = new BigDecimal("50000");
+
     private final PaymentGateways gateways;
     private final RazorpayGateway razorpay;
     private final MediZonUpiGateway upi;
@@ -63,6 +71,7 @@ public class PaymentService {
     private final NotificationService notifications;
     private final OrderSettingsService orderSettings;
     private final StockHoldService stockHolds;
+    private final WalletService wallet;
 
     /** Minutes a payment is checked for before, still unpaid, it's closed. A later payment still arrives by webhook. */
     @Value("${medizon.payment.settle-minutes:20}")
@@ -82,7 +91,10 @@ public class PaymentService {
      */
     public record Opened(Gateway gateway, String orderId, long amount, String label, String method, String key, long expiresIn) {}
 
-    /** Orders placed: where to go next, their numbers and how they were paid, for the "Order placed" screen. */
+    /**
+     * Orders placed: where to go next, their numbers and how they were paid, for the "Order placed" screen. Without
+     * order numbers it's money added to MediZon Money.
+     */
     public record Placed(String redirect, List<String> orderNumbers, String paid) {}
 
     /**
@@ -94,11 +106,10 @@ public class PaymentService {
     /** Starts paying the cart online: a gateway order for what MediZon Money doesn't cover. Nothing is placed yet. */
     public Opened open(User user, Long addressId, PaymentMethod method, boolean useWallet, String couponCode) {
         // An earlier payment that went through (its app closed before it could say so) is placed first, not paid twice
-        List<Placed> earlier = recover(user);
+        // (money added to MediZon Money meanwhile is simply there to use)
+        List<Placed> earlier = recover(user).stream().filter(p -> !p.orderNumbers().isEmpty()).toList();
         if (!earlier.isEmpty()) throw new BusinessException(recoveredMessage(earlier) + " Check My orders before paying again.");
-        PaymentGateway gateway = (method == null ? java.util.Optional.<PaymentGateway>empty() : gateways.forMethod(method))
-                .orElseThrow(() -> new BusinessException((method == null ? "That way to pay" : method.getLabel())
-                        + " isn't available right now. Choose another way to pay."));
+        PaymentGateway gateway = gatewayFor(method);
         OrderService.Ready ready = orderService.ready(user, addressId, couponCode);
         OrderService.Due due = orderService.due(user, ready.cart().getTotal(), useWallet);
         if (due.rest().signum() <= 0) throw new BusinessException("MediZon Money covers the whole order: place it without paying online.");
@@ -122,8 +133,55 @@ public class PaymentService {
         // Saved with the cart's packs held for it while they pay; if someone else got the last ones first, it stops
         // here, before anything is paid (the gateway order is left unpaid, and lapses)
         stockHolds.open(p, ready.cart());
-        return new Opened(gateway.id(), gatewayOrderId, paise, method.getLabel(), RazorpayGateway.checkoutMethod(method),
-                gateway.id() == Gateway.RAZORPAY ? razorpay.getKeyId() : null, MediZonUpiGateway.REQUEST_TIME.toSeconds());
+        return opened(p, paise);
+    }
+
+    /**
+     * Starts paying {@code amount} (whole rupees) into MediZon Money online. The same charge for the way it's paid
+     * applies as at checkout, on top. Nothing is added until the gateway confirms the payment.
+     */
+    public Opened openTopUp(User user, BigDecimal amount, PaymentMethod method) {
+        // An earlier payment that went through is told first, so nobody pays twice thinking it was lost
+        List<Placed> earlier = recover(user);
+        if (!earlier.isEmpty()) throw new BusinessException(recoveredMessage(earlier) + " Check it before paying again.");
+        if (amount == null || amount.stripTrailingZeros().scale() > 0) throw new BusinessException("Enter the amount in whole rupees.");
+        if (amount.compareTo(MIN_TOP_UP) < 0 || amount.compareTo(MAX_TOP_UP) > 0) {
+            throw new BusinessException("You can add ₹" + MIN_TOP_UP + " to ₹" + MAX_TOP_UP + " at a time.");
+        }
+        if (wallet.balance(user).add(amount).compareTo(MAX_BALANCE) > 0) {
+            throw new BusinessException("MediZon Money can hold up to ₹" + MAX_BALANCE + ". Add a smaller amount.");
+        }
+        PaymentGateway gateway = gatewayFor(method);
+        OrderSettingsService.PaymentCharge charge = orderSettings.paymentCharge(method);
+        BigDecimal toPay = amount.setScale(2).add(charge.amount());
+        String gatewayOrderId;
+        try {
+            gatewayOrderId = gateway.createOrder(paise(toPay), "MM-" + user.getId() + "-" + System.currentTimeMillis());
+        } catch (BusinessException e) {
+            throw new BusinessException(method.getLabel() + " isn't available right now. Try again in a few minutes, or choose another way to pay.");
+        }
+        CheckoutPayment p = new CheckoutPayment();
+        p.setUser(user);
+        p.setGateway(gateway.id());
+        p.setGatewayOrderId(gatewayOrderId);
+        p.setMethod(method);
+        p.setWalletTopUp(true);
+        p.setAmount(toPay);
+        p.setPaymentFee(charge.amount());
+        p.setPaymentFeeGstRate(charge.gstRate());
+        payments.save(p);
+        return opened(p, paise(toPay));
+    }
+
+    private PaymentGateway gatewayFor(PaymentMethod method) {
+        return (method == null ? Optional.<PaymentGateway>empty() : gateways.forMethod(method))
+                .orElseThrow(() -> new BusinessException((method == null ? "That way to pay" : method.getLabel())
+                        + " isn't available right now. Choose another way to pay."));
+    }
+
+    private Opened opened(CheckoutPayment p, long paise) {
+        return new Opened(p.getGateway(), p.getGatewayOrderId(), paise, p.getMethod().getLabel(), RazorpayGateway.checkoutMethod(p.getMethod()),
+                p.getGateway() == Gateway.RAZORPAY ? razorpay.getKeyId() : null, MediZonUpiGateway.REQUEST_TIME.toSeconds());
     }
 
     /** MediZon UPI: checks a UPI ID before paying and returns the name it belongs to, as UPI apps show it. */
@@ -156,7 +214,8 @@ public class PaymentService {
         CheckoutPayment.Status from = p.getStatus();
         // Only one confirmation places the orders; a payment given up on may still be confirmed if it's paid after all
         if (!claim(p)) {
-            throw new BusinessException("This payment is already being confirmed. Your order will show under My orders in a moment.");
+            throw new BusinessException("This payment is already being confirmed. " + (p.isWalletTopUp()
+                    ? "The money will show in MediZon Money in a moment." : "Your order will show under My orders in a moment."));
         }
         PaymentGateway gateway = gateways.get(p.getGateway());
         PaymentGateway.Paid pay;
@@ -241,7 +300,7 @@ public class PaymentService {
     public static String recoveredMessage(List<Placed> placed) {
         List<String> numbers = placed.stream().flatMap(p -> p.orderNumbers().stream()).toList();
         return "Your earlier payment went through: " + placed.stream().map(Placed::paid).collect(Collectors.joining(" "))
-                + (numbers.size() == 1 ? " Order " + numbers.get(0) + " is placed." : " Orders " + String.join(", ", numbers) + " are placed.");
+                + (numbers.isEmpty() ? "" : numbers.size() == 1 ? " Order " + numbers.get(0) + " is placed." : " Orders " + String.join(", ", numbers) + " are placed.");
     }
 
     /** Pay on delivery or all MediZon Money, placed at once. */
@@ -333,6 +392,7 @@ public class PaymentService {
         p.setGatewayPaymentId(pay.id());
         PaymentMethod paidBy = pay.method() != null ? pay.method() : p.getMethod();
         String gatewayOrderId = p.getGatewayOrderId();
+        if (p.isWalletTopUp()) return addMoney(p, user, gateway, pay, paidBy);
 
         // Already placed for this payment (by another path): never place twice, never refund
         List<Order> existing = orders.findByGatewayOrderIdOrderByIdAsc(gatewayOrderId);
@@ -381,6 +441,30 @@ public class PaymentService {
         return placed(placed);
     }
 
+    /**
+     * Adds a paid top-up to MediZon Money and marks it PLACED. The credit is kept against the gateway order, so if the
+     * app stops between the two, the reconciler finds it already added. A payment of another amount, or whose account
+     * was closed meanwhile, is refunded.
+     */
+    private Placed addMoney(CheckoutPayment p, User user, PaymentGateway gateway, PaymentGateway.Paid pay, PaymentMethod paidBy) {
+        if (pay.amountPaise() != paise(p.getAmount()) || !user.isEnabled()) {
+            String refundId = gateway.refund(p.getGatewayOrderId(), pay.id(), pay.amountPaise(), "Money couldn't be added");
+            finish(p, CheckoutPayment.Status.REFUNDED, refundId, null);
+            throw new BusinessException(refundedMessage(p));
+        }
+        wallet.addPaid(user, topUp(p), "Money added by " + paidBy.getLabel(), p.getGatewayOrderId());
+        finish(p, CheckoutPayment.Status.PLACED, null, null);
+        notifications.notify(user, NotificationType.ORDER_UPDATE, "Money added",
+                "₹" + topUp(p) + " added to MediZon Money by " + paidBy.getLabel() + " (payment id " + pay.id() + "). Balance: ₹"
+                        + wallet.balance(user) + ".", "/wallet");
+        return placedFrom(p);
+    }
+
+    /** What a top-up adds: the payment less the charge for paying that way. */
+    private static BigDecimal topUp(CheckoutPayment p) {
+        return p.getPaymentFee() == null ? p.getAmount() : p.getAmount().subtract(p.getPaymentFee());
+    }
+
     /** Takes a payment to place it (from CREATED, or EXPIRED if it was paid after all); true when this caller won. */
     private boolean claim(CheckoutPayment p) {
         return payments.moveStatus(p.getId(), CheckoutPayment.Status.CREATED, CheckoutPayment.Status.PLACING) == 1
@@ -393,7 +477,7 @@ public class PaymentService {
     }
 
     private static String refundedMessage(CheckoutPayment p) {
-        return "This payment couldn't become an order and was refunded (refund id " + p.getGatewayRefundId()
+        return "This payment couldn't " + (p.isWalletTopUp() ? "be added to MediZon Money" : "become an order") + " and was refunded (refund id " + p.getGatewayRefundId()
                 + "). Banks take up to 5-7 working days to show it.";
     }
 
@@ -410,6 +494,7 @@ public class PaymentService {
     }
 
     private Placed placedFrom(CheckoutPayment p) {
+        if (p.isWalletTopUp()) return new Placed("/wallet", List.of(), "₹" + topUp(p) + " added to your MediZon Money.");
         List<String> numbers = orders.findByGatewayOrderIdOrderByIdAsc(p.getGatewayOrderId()).stream().map(Order::getOrderNumber).toList();
         return new Placed(redirect(p.getFirstOrderId(), p.getOrderCount()), numbers,
                 "₹" + p.getAmount() + " paid by " + p.getMethod().getLabel() + ".");

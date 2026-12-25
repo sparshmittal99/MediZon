@@ -116,7 +116,7 @@ public class RazorpayGateway implements PaymentGateway {
         if ("authorized".equals(status)) {
             capture(paymentId, p.path("amount").asLong());   // already captured by Razorpay meanwhile is fine too
         } else if (!"captured".equals(status)) {
-            throw new BusinessException("Your payment hasn't gone through, so no order was placed. Please try again.");
+            throw new BusinessException("Your payment hasn't gone through. Please try again.");
         }
         return paid(p);
     }

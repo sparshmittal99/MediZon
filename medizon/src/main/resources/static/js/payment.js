@@ -2,12 +2,17 @@
    net banking (Razorpay Checkout, showing only that method), or on delivery. Online orders are placed once the server
    has confirmed the payment; the rest with "Place order". Either way an "Order placed" screen shows, then the order
    opens. The server doesn't depend on this page to place a paid order: if it closes or goes offline right after paying,
-   Razorpay's webhook and the server's own checks place it. No inline scripts: the CSP blocks them. */
+   Razorpay's webhook and the server's own checks place it. The "Add money" page (data-mz-topup) works the same way,
+   for an amount the customer enters: it's added to MediZon Money instead of placing orders. No inline scripts: the CSP blocks them. */
 (function () {
     const page = document.querySelector('[data-mz-payment]');
     if (!page) return;
     const d = page.dataset;
+    const topUp = 'mzTopup' in d;
+    const amountBox = page.querySelector('[data-mz-topup-amount]');
     const total = Number(d.total), balance = Number(d.balance);
+    // What a payment that didn't go through left undone
+    const NOTHING = topUp ? 'No money was added' : 'No order was placed';
     const wallet = page.querySelector('[data-mz-use-wallet]');
     const methods = [...page.querySelectorAll('input[name="method"]')];
     const list = page.querySelector('[data-mz-pay-methods]');
@@ -26,6 +31,12 @@
      * adds, GST included. The server works out the same charge itself and takes exactly that.
      */
     const choice = () => {
+        if (topUp) {
+            const rest = Number(amountBox.value.replace(/\D/g, '')), picked = methods.find((m) => m.checked);
+            const ok = rest >= Number(d.min) && rest <= Number(d.max);
+            const fee = ok && picked ? Number(picked.dataset.fee || 0) : 0;
+            return { used: 0, rest, fee, toPay: Math.round((rest + fee) * 100) / 100, method: ok && picked ? picked.value : null, tooMuch: rest > Number(d.max) };
+        }
         const used = wallet && wallet.checked ? Math.min(balance, total) : 0;
         const rest = Math.round((total - used) * 100) / 100;
         const picked = methods.find((m) => m.checked);
@@ -43,11 +54,16 @@
         page.querySelectorAll('[data-mz-fee-line]').forEach((el) => { el.hidden = c.fee <= 0; });
         page.querySelectorAll('[data-mz-fee-name]').forEach((el) => { el.textContent = feeNames[c.method] || 'Payment'; });
         page.querySelectorAll('[data-mz-fee-amount]').forEach((el) => { el.textContent = money(c.fee); });
-        page.querySelectorAll('[data-mz-order-total]').forEach((el) => { el.textContent = money(total + c.fee); });
-        covered.hidden = c.rest > 0;
-        list.hidden = c.rest <= 0;
-        restTitle.textContent = c.used > 0 && c.rest > 0 ? 'Pay the remaining ' + money(c.rest) + ' with' : 'Pay with';
-        const label = !c.method ? 'Choose how to pay' : paysOnline(c.method) ? 'Pay ' + money(c.toPay) : 'Place order';
+        page.querySelectorAll('[data-mz-order-total]').forEach((el) => { el.textContent = money(topUp ? c.rest : total + c.fee); });
+        if (topUp) {
+            page.querySelectorAll('[data-mz-topup-chip]').forEach((b) => b.setAttribute('aria-pressed', Number(b.dataset.mzTopupChip) === c.rest));
+            page.querySelector('[data-mz-topup-hint]').classList.toggle('text-danger', c.tooMuch || (c.rest > 0 && !c.method && methods.length > 0));
+        } else {
+            covered.hidden = c.rest > 0;
+            list.hidden = c.rest <= 0;
+            restTitle.textContent = c.used > 0 && c.rest > 0 ? 'Pay the remaining ' + money(c.rest) + ' with' : 'Pay with';
+        }
+        const label = topUp && !c.method ? 'Enter an amount' : !c.method ? 'Choose how to pay' : paysOnline(c.method) ? 'Pay ' + money(c.toPay) : 'Place order';
         buttons.forEach((b) => {
             b.querySelector('[data-mz-pay-label]').textContent = label;
             b.disabled = busy || !c.method;
@@ -78,6 +94,14 @@
         overlay.querySelector('[data-mz-pay-state="busy"]').hidden = true;
         const box = overlay.querySelector('[data-mz-pay-state="done"]');
         box.hidden = false;
+        if (topUp) {
+            box.querySelector('[data-mz-pay-paid]').textContent = placed.paid;
+            const next = box.querySelector('[data-mz-pay-view]');
+            next.href = mzUrl(d.return);
+            box.querySelector('[data-mz-pay-done-title]').focus();
+            setTimeout(() => { location.replace(next.href); }, 3200);
+            return;
+        }
         const n = placed.orderNumbers.length;
         box.querySelector('[data-mz-pay-done-title]').textContent = n > 1 ? n + ' orders placed!' : 'Order placed!';
         box.querySelector('[data-mz-pay-paid]').textContent = placed.paid;
@@ -109,7 +133,8 @@
 
     const wait = (ms) => new Promise((r) => setTimeout(r, ms));
     const STILL_CONFIRMING = "We're still confirming your payment with the bank. Please don't pay again: if money left your account, "
-        + 'your order is placed automatically in a few minutes and shows under My orders (we will notify you), or the money is refunded.';
+        + (topUp ? 'it is added to MediZon Money automatically in a few minutes (we will notify you), or refunded.'
+            : 'your order is placed automatically in a few minutes and shows under My orders (we will notify you), or the money is refunded.');
 
     /**
      * The browser couldn't hear back directly (the connection dropped while confirming, or the payment window closed):
@@ -175,8 +200,8 @@
                 ondismiss: () => {
                     if (confirming) return;
                     // Closed after paying (e.g. while the bank page was returning) still counts: ask the server first
-                    settle(o.orderId, lastFailure ? 'Payment failed: ' + lastFailure + ' No order was placed. Try again or choose another way to pay.'
-                        : 'Payment cancelled. No order was placed; you can try again or choose another way to pay.', false);
+                    settle(o.orderId, lastFailure ? 'Payment failed: ' + lastFailure + ' ' + NOTHING + '. Try again or choose another way to pay.'
+                        : 'Payment cancelled. ' + NOTHING + '; you can try again or choose another way to pay.', false);
                 },
             },
         });
@@ -368,7 +393,7 @@
         }));
         document.addEventListener('keydown', (e) => {
             if (root.hidden) return;
-            if (e.key === 'Escape' && root.dataset.step !== 'processing') { close('Payment cancelled. No order was placed.'); return; }
+            if (e.key === 'Escape' && root.dataset.step !== 'processing') { close('Payment cancelled. ' + NOTHING + '.'); return; }
             if (root.dataset.step !== 'pin') return;
             if (/^\d$/.test(e.key) && pin.length < pinLength) { pin += e.key; pinError.hidden = true; renderPin(); }
             else if (e.key === 'Backspace') { pin = pin.slice(0, -1); renderPin(); }
@@ -379,7 +404,7 @@
 
         back.addEventListener('click', () => show(root.dataset.step === 'pin' ? 'wait' : 'choose'));
         q('[data-mz-upi-close]').addEventListener('click', () => {
-            if (root.dataset.step !== 'processing') close('Payment cancelled. No order was placed; you can try again or choose another way to pay.');
+            if (root.dataset.step !== 'processing') close('Payment cancelled. ' + NOTHING + '; you can try again or choose another way to pay.');
         });
 
         return {
@@ -408,10 +433,10 @@
         if (!c.method || busy) return;
         showError('');
         setBusy(true);
-        const body = { addressId: Number(d.address), method: c.method, useWallet: c.used > 0 };
+        const body = topUp ? { amount: c.rest, method: c.method } : { addressId: Number(d.address), method: c.method, useWallet: c.used > 0 };
         try {
             if (paysOnline(c.method)) {
-                const opened = await post('/api/checkout/pay', body);
+                const opened = await post(topUp ? '/api/wallet/pay' : '/api/checkout/pay', body);
                 if (opened.gateway === 'MEDIZON_UPI' && upi) upi.open(opened);
                 else openRazorpay(opened);
             } else {
@@ -426,5 +451,16 @@
     wallet?.addEventListener('change', sync);
     methods.forEach((m) => m.addEventListener('change', sync));
     buttons.forEach((b) => b.addEventListener('click', go));
+    if (topUp) {
+        amountBox.addEventListener('input', () => {
+            amountBox.value = amountBox.value.replace(/\D/g, '').replace(/^0+/, '');
+            sync();
+        });
+        amountBox.addEventListener('keydown', (e) => { if (e.key === 'Enter') { e.preventDefault(); go(); } });
+        page.querySelectorAll('[data-mz-topup-chip]').forEach((b) => b.addEventListener('click', () => {
+            amountBox.value = b.dataset.mzTopupChip;
+            sync();
+        }));
+    }
     sync();
 })();

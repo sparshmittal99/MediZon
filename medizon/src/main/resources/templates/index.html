@@ -97,10 +97,9 @@
 <!-- Cards over the banner's lower edge -->
 <main class="container mz-home-cards">
     <!-- Android app: categories as a grid of tiles, first thing under the banner -->
-    <nav class="mz-cats" th:if="${inApp == true and navCategories != null and !#lists.isEmpty(navCategories)}" aria-label="Shop by category"
-         th:with="icons=${ {'Pain & fever':'bi-thermometer-half','Diabetes':'bi-droplet-half','Heart & blood pressure':'bi-heart-pulse','Thyroid':'bi-shield-plus','Allergy':'bi-flower1','Stomach care':'bi-cup-hot','Antibiotics':'bi-bandaid','Cold & cough':'bi-lungs','Vitamins & supplements':'bi-sun','Devices':'bi-activity'} }">
+    <nav class="mz-cats" th:if="${inApp == true and navCategories != null and !#lists.isEmpty(navCategories)}" aria-label="Shop by category">
         <a th:each="c, s : ${navCategories}" th:if="${s.index < (navCategories.size() > 8 ? 7 : 8)}" th:href="@{/medicines(category=${c})}">
-            <i class="bi" th:classappend="${icons.get(c) ?: 'bi-capsule'}" aria-hidden="true"></i><span th:text="${c}">Diabetes</span></a>
+            <i class="bi" th:classappend="${T(com.medizon.domain.Category).iconFor(c)}" aria-hidden="true"></i><span th:text="${c}">Diabetes</span></a>
         <a th:if="${navCategories.size() > 8}" th:href="@{/medicines}"><i class="bi bi-grid" aria-hidden="true"></i><span>See all</span></a>
     </nav>
     <!-- Android app, signed out: why sign in, both ways in, and what to trust -->

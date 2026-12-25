@@ -13,7 +13,7 @@ import java.math.RoundingMode;
 import java.util.List;
 
 /**
- * MediZon Money: a balance refunds can be paid into instantly and later orders can be paid with, in full or in part.
+ * MediZon Money: a balance customers can add money to, refunds can be paid into instantly and later orders can be paid with, in full or in part.
  * The balance is the sum of the ledger; every movement locks the account row first, so two payments can't both spend
  * the same rupees.
  */
@@ -35,6 +35,20 @@ public class WalletService {
     public WalletTransaction credit(User user, BigDecimal amount, String description, String link) {
         if (amount == null || amount.signum() <= 0) throw new IllegalArgumentException("Credit must be positive");
         return move(user, amount, description, link);
+    }
+
+    /**
+     * Money the customer added by an online payment, credited once however often it's confirmed (the browser, the
+     * gateway's webhook and the server's own checks may all say it was paid).
+     */
+    @Transactional
+    public WalletTransaction addPaid(User user, BigDecimal amount, String description, String gatewayOrderId) {
+        users.lockById(user.getId());
+        return transactions.findByGatewayOrderId(gatewayOrderId).orElseGet(() -> {
+            WalletTransaction t = credit(user, amount, description, null);
+            t.setGatewayOrderId(gatewayOrderId);
+            return transactions.save(t);
+        });
     }
 
     /**

@@ -1,0 +1,83 @@
+<!DOCTYPE html>
+<html lang="en" xmlns:th="http://www.thymeleaf.org">
+<head th:replace="~{fragments/layout :: head('Add money')}"></head>
+<body>
+<nav th:replace="~{fragments/layout :: navbar}"></nav>
+<div th:replace="~{fragments/layout :: flash}"></div>
+
+<!-- Adding money to MediZon Money: the amount, then the payment page's online ways to pay. payment.js drives it
+     (data-mz-topup); the money is added once the server has confirmed the payment. data-return: the payment page of the
+     cart they came from, else MediZon Money. -->
+<main class="container mz-page mz-w-page mz-checkout-pay" data-mz-payment data-mz-topup data-mz-hold-live
+      th:with="back=${address != null} ? @{/wallet(address=${address})} : @{/wallet}"
+      th:attr="data-min=${minTopUp}, data-max=${maxTopUp}, data-name=${me.fullName}, data-email=${me.email}, data-phone=${me.phone},
+               data-return=${address != null} ? '/checkout/payment?addressId=' + ${address} : '/wallet'">
+    <a th:href="${back}" class="mz-back-link mz-pay-back"><i class="bi bi-arrow-left" aria-hidden="true"></i>Back to MediZon Money</a>
+    <h1 class="mz-page-title mt-2 mb-4">Add money</h1>
+
+    <div class="row g-4">
+        <div class="col-lg-7">
+            <section class="mz-pay-card mz-topup">
+                <label class="mz-topup-label" for="mzTopUpAmount">Amount to add</label>
+                <div class="mz-topup-field">
+                    <span aria-hidden="true">₹</span>
+                    <input id="mzTopUpAmount" type="text" inputmode="numeric" autocomplete="off" maxlength="6" placeholder="0"
+                           data-mz-topup-amount aria-describedby="mzTopUpHint">
+                </div>
+                <div class="mz-topup-chips" role="group" aria-label="Common amounts">
+                    <button type="button" th:each="n : ${ {100, 200, 500, 1000, 2000} }" th:attr="data-mz-topup-chip=${n}"
+                            th:text="'₹' + ${#numbers.formatInteger(n, 1, 'COMMA')}">₹100</button>
+                </div>
+                <div class="small text-muted" id="mzTopUpHint" data-mz-topup-hint
+                     th:text="'₹' + ${minTopUp} + ' to ₹' + ${#numbers.formatInteger(maxTopUp, 1, 'COMMA')} + ' at a time'"></div>
+            </section>
+
+            <h2 class="mz-pay-section">Pay with</h2>
+            <div class="mz-pay-methods" role="radiogroup" aria-label="Payment method" data-mz-pay-methods>
+                <th:block th:replace="~{fragments/pay :: onlineOptions}"></th:block>
+            </div>
+            <p th:if="${#lists.isEmpty(onlineMethods)}" class="mz-pay-card mb-0">Paying online isn't available right now. Please try again later.</p>
+        </div>
+
+        <div class="col-lg-5">
+            <aside class="mz-pay-card mz-pay-summary">
+                <h2 class="h5 mb-3">Summary</h2>
+                <div class="mz-pay-line text-muted"><span>Balance now</span>
+                    <span th:text="'₹' + ${#numbers.formatDecimal(balance, 1, 'COMMA', 2, 'POINT')}"></span></div>
+                <div class="mz-pay-line"><span>Money to add</span><span data-mz-order-total>₹0.00</span></div>
+                <div class="mz-pay-line" data-mz-fee-line hidden>
+                    <span><span data-mz-fee-name>Payment</span> charges <small class="text-muted">(incl. GST)</small></span>
+                    <span data-mz-fee-amount></span></div>
+                <div class="mz-pay-total"><span>To pay</span><strong data-mz-to-pay>₹0.00</strong></div>
+
+                <div class="mz-pay-error" role="alert" data-mz-pay-error hidden>
+                    <i class="bi bi-exclamation-circle-fill" aria-hidden="true"></i><span data-mz-pay-error-text></span>
+                </div>
+                <button type="button" class="btn btn-primary w-100 d-none d-lg-block" data-mz-pay-go disabled>
+                    <span data-mz-pay-label>Enter an amount</span></button>
+                <p class="mz-pay-secure"><i class="bi bi-shield-lock-fill" aria-hidden="true"></i>
+                    <span>Cards and net banking are secured by Razorpay. MediZon never sees your card details, UPI PIN or bank password.
+                        MediZon Money can be spent on MediZon orders only.</span></p>
+            </aside>
+        </div>
+    </div>
+
+    <!-- Phones: the amount and the button stay at the bottom of the screen, like a payment app -->
+    <div class="mz-pay-bar d-lg-none">
+        <div>
+            <div class="small text-muted">To pay</div>
+            <strong data-mz-to-pay>₹0.00</strong>
+        </div>
+        <button type="button" class="btn btn-primary mz-pay-go" data-mz-pay-go disabled><span data-mz-pay-label>Enter an amount</span></button>
+    </div>
+</main>
+
+<th:block th:replace="~{fragments/pay :: upiSheet}"></th:block>
+<th:block th:replace="~{fragments/pay :: overlay('Money added!', ${address != null} ? 'Taking you back to your payment…' : 'Taking you to MediZon Money…', ${address != null} ? 'Continue to payment' : 'View balance')}"></th:block>
+
+<footer th:replace="~{fragments/layout :: footer}"></footer>
+<th:block th:replace="~{fragments/layout :: scripts}"></th:block>
+<script th:if="${razorpayOn}" src="https://checkout.razorpay.com/v1/checkout.js"></script>
+<script th:src="@{/js/payment.js}"></script>
+</body>
+</html>

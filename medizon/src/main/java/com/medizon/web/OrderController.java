@@ -44,6 +44,7 @@ public class OrderController {
     private final ReturnSettingsService returnSettings;
     private final OrderSettingsService orderSettings;
     private final PaymentService paymentService;
+    private final PaymentOptions paymentOptions;
     private final InvoiceEmailService invoiceEmailService;
 
     /** The promo code applied at checkout, kept in the session until the order is placed or it's removed. */
@@ -192,24 +193,10 @@ public class OrderController {
             ra.addFlashAttribute("error", e.getMessage());
             return "redirect:/checkout" + (addressId == null ? "" : "?address=" + addressId);
         }
-        List<PaymentMethod> online = paymentService.onlineMethods();
         model.addAttribute("cart", ready.cart());
         model.addAttribute("ship", ready.ship());
         model.addAttribute("walletBalance", walletService.balance(user));
-        model.addAttribute("onlineMethods", online);
-        // What each way to pay adds (GST included), and how it's shown beside it: "Free", "₹10 + GST"
-        java.util.Map<String, java.math.BigDecimal> fees = new java.util.LinkedHashMap<>();
-        java.util.Map<String, String> feeLabels = new java.util.LinkedHashMap<>();
-        for (PaymentMethod m : List.of(PaymentMethod.UPI, PaymentMethod.CARD, PaymentMethod.NETBANKING, PaymentMethod.COD)) {
-            fees.put(m.name(), orderSettings.paymentCharge(m).amount());
-            feeLabels.put(m.name(), orderSettings.paymentFeeLabel(m));
-        }
-        model.addAttribute("paymentFees", fees);
-        model.addAttribute("paymentFeeLabels", feeLabels);
-        model.addAttribute("upiTestMode", paymentService.isUpiTestMode());
-        // Razorpay's script only when it takes something: cards, net banking, or UPI once it does UPI
-        boolean razorpayUpi = online.contains(PaymentMethod.UPI) && !paymentService.isUpiTestMode();
-        model.addAttribute("razorpayOn", razorpayUpi || online.stream().anyMatch(m -> m != PaymentMethod.UPI));
+        paymentOptions.addTo(model);
         return "payment";
     }
 
@@ -218,7 +205,8 @@ public class OrderController {
      * the customer is back, instead of them paying again: on to its order, saying so. Null when there was none.
      */
     private String recovered(User user, HttpSession session, RedirectAttributes ra) {
-        List<PaymentService.Placed> placed = paymentService.recover(user);
+        // Only orders: money added to MediZon Money is just there (and notified), and checkout goes on
+        List<PaymentService.Placed> placed = paymentService.recover(user).stream().filter(p -> !p.orderNumbers().isEmpty()).toList();
         if (placed.isEmpty()) return null;
         session.removeAttribute(COUPON);
         ra.addFlashAttribute("success", PaymentService.recoveredMessage(placed));

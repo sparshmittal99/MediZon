@@ -490,13 +490,13 @@
         if (refreshing || document.hidden || !navigator.onLine) return true;
         if (loader && loader.active()) return true;                               // already going somewhere
         if (document.querySelector('.mz-pop, .is-invalid, .alert-danger:not([hidden]), .mz-zoom:not([hidden])')) return true;
-        if (/\/(checkout|payment)(\/|$)/.test(path)) return true;                 // never mid-checkout
+        if (/\/(checkout|payment|wallet\/add)(\/|$)/.test(path)) return true;                 // never mid-checkout
         try { if (window.mzPageBusy && window.mzPageBusy()) return true; } catch (e) { return true; }
         return false;
     };
     // force: the page belongs to someone else or another location (only payment still holds it)
     const refresh = (force) => {
-        if (force ? (refreshing || /\/(checkout|payment)(\/|$)/.test(path)) : holdRefresh()) return false;
+        if (force ? (refreshing || /\/(checkout|payment|wallet\/add)(\/|$)/.test(path)) : holdRefresh()) return false;
         refreshing = true;
         try {
             sessionStorage.setItem(SOFT_KEY, location.href);

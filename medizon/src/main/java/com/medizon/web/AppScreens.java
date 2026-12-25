@@ -52,6 +52,7 @@ public final class AppScreens {
         screen("/billing-address", "Billing address", "/you");
         screen("/members", "Family members", "/you");
         screen("/wallet", "MediZon Money", "/you");
+        screen("/wallet/add", "Add money", "/wallet");
         screen("/health-summary", "Monthly health summary", "/you");
         screen("/prescriptions", "Prescriptions", "/you");
         screen("/prescriptions/review", "Check your prescription", "/prescriptions");
