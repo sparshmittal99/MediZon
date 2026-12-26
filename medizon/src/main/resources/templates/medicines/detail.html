@@ -42,10 +42,14 @@
                 <i class="bi bi-shop me-1" aria-hidden="true"></i>Sold and delivered by <span class="fw-semibold" th:text="${m.storeName}"></span></p>
             <div class="mb-4" th:unless="${m.storeName != null and deliverTo != null and deliverTo.serviceable}"></div>
 
-            <!-- None of the stores that deliver to the shopper sell it -->
-            <div th:if="${m.unavailable and deliverTo != null and deliverTo.serviceable}" class="alert alert-warning small mb-4" role="status">
-                <i class="bi bi-shop me-1" aria-hidden="true"></i>
-                <span th:text="'The stores that deliver to ' + ${deliverTo.pincode} + ' don’t sell this. Try another location.'"></span>
+            <!-- None of the stores that deliver to the shopper sell it: another location may (data-mz-delivery: the page
+                 reloads when it changes, medizon.js) -->
+            <div th:if="${m.unavailable and deliverTo != null and deliverTo.serviceable}" class="alert alert-warning small mb-4 mz-not-here"
+                 role="status" data-mz-delivery>
+                <i class="bi bi-shop" aria-hidden="true"></i>
+                <span class="mz-not-here-text" th:text="'The stores that deliver to ' + ${deliverTo.pincode} + ' don’t sell this. Try another location.'"></span>
+                <button type="button" class="btn btn-sm btn-primary" sec:authorize="!hasRole('STAFF')" data-bs-toggle="modal" data-bs-target="#mzLocModal">
+                    <i class="bi bi-geo-alt me-1" aria-hidden="true"></i>Change location</button>
             </div>
 
             <!-- When it arrives at the "Delivers to" location; the page reloads when the location changes (medizon.js) -->

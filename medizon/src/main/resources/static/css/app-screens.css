@@ -559,3 +559,7 @@ html[data-motion="reduce"] .mz-load *::after, html[data-motion="reduce"] .mz-rea
 html[data-theme="dark"] body:has(.mz-cats) { background: var(--app-bg); }
 html[data-theme="dark"] .mz-help-search .form-control, html[data-theme="dark"] .mz-help-search .form-control:focus { background: transparent; }
 html[data-theme="dark"] .mz-plan.is-low { box-shadow: inset 0 0 0 1.5px var(--mz-amber); }
+
+/* "Change location" on a medicine not sold nearby: small, with room around it that still takes the tap */
+.mz-not-here .btn { position: relative; min-height: 0; padding: .3rem .7rem; border-radius: .6rem; font-size: .8rem; line-height: 1.3; }
+.mz-not-here .btn::after { content: ""; position: absolute; inset: -.5rem; }

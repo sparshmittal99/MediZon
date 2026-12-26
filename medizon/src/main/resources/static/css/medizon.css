@@ -391,6 +391,9 @@ html[data-motion="reduce"] .mz-zoomable img, html[data-motion="reduce"] .mz-zoom
     color: var(--mz-muted); font-size: .85rem; text-align: left; }
 .mz-delivery-change { color: var(--bs-link-color); font-weight: 600; }
 .mz-delivery-to:hover .mz-delivery-change { text-decoration: underline; }
+/* Not sold where it would be delivered: the message, and a button to pick another location */
+.mz-not-here { display: flex; flex-wrap: wrap; align-items: center; gap: .6rem .75rem; }
+.mz-not-here-text { flex: 1 1 14rem; }
 
 .mz-rx-note { background: #FBEFEF; border: 1px solid #EFCFCF; border-radius: .7rem; padding: .8rem 1rem; color: #7A2626; }
 
