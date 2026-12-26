@@ -208,7 +208,7 @@
     };
 
     const submit = (form, button) => {
-        const url = new URL(form.getAttribute('action') || location.href, location.href);
+        const url = new URL((button && button.getAttribute('formaction')) || form.getAttribute('action') || location.href, location.href);
         if ((form.method || 'get').toLowerCase() === 'get') {
             new FormData(form).forEach((v, k) => { if (typeof v === 'string') url.searchParams.set(k, v); });
             open(url);

@@ -133,6 +133,10 @@ public class PrescriptionController {
     public String discard(@PathVariable Long id, @RequestParam(required = false) String returnTo, RedirectAttributes ra) {
         prescriptionService.remove(currentUser.get(), id);
         ra.addFlashAttribute("success", "Removed. It wasn't sent to the pharmacist.");
+        // Nothing left to check: straight on, so the message isn't used up by the review page's own redirect
+        if (prescriptionService.drafts(currentUser.get()).isEmpty()) {
+            return "checkout".equals(returnTo) ? "redirect:/checkout" : "redirect:/prescriptions";
+        }
         return "redirect:/prescriptions/review" + ("checkout".equals(returnTo) ? "?returnTo=checkout" : "");
     }
 

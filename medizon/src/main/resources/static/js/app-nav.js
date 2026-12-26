@@ -119,13 +119,14 @@
     document.addEventListener('submit', (e) => {
         const form = e.target;
         if (e.defaultPrevented || !(form instanceof HTMLFormElement) || form.method !== 'post' || form.target === '_blank') return;
-        const action = form.getAttribute('action') || location.href;
+        // A button can send the form somewhere of its own (formaction): "Remove" inside the form that sends them all
+        const button = e.submitter;
+        const action = (button && button.getAttribute('formaction')) || form.getAttribute('action') || location.href;
         if (new URL(action, location.href).origin !== location.origin || PLAIN.test(appPath(action))) return;
         if (form.matches('[data-mz-ai-busy], [data-mz-rx-quick]') || form.querySelector('input[type="file"]')) return;
         e.preventDefault();
         if (form.dataset.mzSending) return;         // tapped twice
         form.dataset.mzSending = '1';
-        const button = e.submitter;
         const data = new FormData(form);
         if (button && button.name) data.append(button.name, button.value);
         if (loader) loader.submit(form, button);
@@ -144,6 +145,7 @@
                     const field = Object.assign(document.createElement('input'), { type: 'hidden', name: button.name, value: button.value });
                     form.append(field);
                 }
+                form.setAttribute('action', action);
                 HTMLFormElement.prototype.submit.call(form);
             })
             .catch(() => over(navigator.onLine ? 'Could not reach MediZon. Check your connection and try again.' : 'You’re offline. Try again once you’re connected.'));
