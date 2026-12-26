@@ -6,6 +6,7 @@
  * 2. Back shows a kept copy of the page (AppPageCache). If that copy was built for an account the phone isn't signed
  *    in as now (signed out, another account, or a staff account the phone can't vouch for), it stays invisible until
  *    app.js has asked the server: then it shows, or is replaced by a fresh one. Nobody glimpses someone else's orders.
+ * 3. The bell's number on that copy may have been read since: it waits for medizon.js to put the last known one there.
  */
 (() => {
     const app = window.MediZonApp;
@@ -74,6 +75,12 @@
         hidden: () => hidden,
         show: () => { hidden = false; clearTimeout(failsafe); root.style.visibility = ''; },
     };
+
+    // ---- 3. The bell ----
+    const path = location.pathname.slice(base.length) || '/';
+    if (byBack) {
+        if (store.get('mzBell') !== null) root.dataset.mzBell = 'old';
+    } else if (path === '/notifications') store.set('mzBell', '0');       // opening the list reads them all
 
     if (byBack && !passing) guard();
     // Restored whole from memory (the back/forward cache)

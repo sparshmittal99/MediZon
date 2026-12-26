@@ -540,6 +540,7 @@
                 }
                 if (s.key !== pageKey) { fresh(); return; }
                 show();
+                if (window.mzSetBadge && s.unread !== undefined) window.mzSetBadge('mzBellCount', s.unread);
                 const built = Number(meta('mz_page_v') || 0);
                 // Only the cart changed since: put the counts right where they are. The cart itself loads again.
                 if (Number(s.version) > built && Number(s.versionBesidesCart) <= built && path !== '/cart') {

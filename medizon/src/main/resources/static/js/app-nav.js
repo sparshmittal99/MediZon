@@ -150,8 +150,8 @@
     });
 
     // ---- A head start: the page is asked for as the finger comes down ----
-    // Only pages that change nothing by being opened. The reply is good for a few seconds (AppPageCache).
-    const READY = /^\/($|medicines(\/[^/]+)?$|cart$|orders(\/[^/]+)?$|plans$|you$|wallet$|account$|addresses$|members$|prescriptions$|support$|help$|notifications$)/;
+    // Only pages that change nothing by being opened (so not the notifications: that reads them). The reply is good for a few seconds (AppPageCache).
+    const READY = /^\/($|medicines(\/[^/]+)?$|cart$|orders(\/[^/]+)?$|plans$|you$|wallet$|account$|addresses$|members$|prescriptions$|support$|help$)/;
     let warmed = '', hold = null;
     document.addEventListener('pointerdown', (e) => {
         const a = e.target.closest && e.target.closest('a[href]');

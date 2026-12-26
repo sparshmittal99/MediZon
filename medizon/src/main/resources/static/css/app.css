@@ -322,3 +322,6 @@ html[data-theme="dark"] .mz-update-icon { color: #2FAE87; }
 body:has(.mz-tabbar) .mz-update-card { bottom: calc(5rem + env(safe-area-inset-bottom, 0px)); }
 @keyframes mz-update-in { from { transform: translateY(1rem); opacity: 0; } to { transform: none; opacity: 1; } }
 @media (prefers-reduced-motion: reduce) { .mz-update-card { animation: none; } }
+
+/* Back shows a kept page: the bell's old number stays out of sight until the current one is in (app-kept.js) */
+html[data-mz-bell="old"] #mzBellCount { visibility: hidden; }

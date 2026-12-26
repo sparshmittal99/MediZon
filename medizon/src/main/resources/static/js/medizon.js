@@ -342,13 +342,26 @@
         n.onclick = () => { window.focus(); location.href = mzUrl(item.url); };
     }
 
+    const bellMemory = (v) => {     // the app: the newest known count, for a page Back shows again (app-kept.js)
+        if (!window.MediZonApp) return null;
+        try { if (v === undefined) return sessionStorage.getItem('mzBell'); sessionStorage.setItem('mzBell', v); } catch (e) { /* no storage */ }
+        return null;
+    };
     function setBadge(id, count) {
+        if (id === 'mzBellCount') bellMemory(String(count || 0));
         const el = document.getElementById(id);
         if (!el) return;
         el.textContent = count;
         el.classList.toggle('d-none', !count);
     }
     window.mzSetBadge = setBadge;
+    const bell = document.getElementById('mzBellCount');
+    if (bell) {
+        const old = document.documentElement.dataset.mzBell === 'old' ? bellMemory() : null;
+        if (old !== null) setBadge('mzBellCount', Number(old) || 0);
+        else bellMemory(bell.classList.contains('d-none') ? '0' : bell.textContent.trim());
+    }
+    delete document.documentElement.dataset.mzBell;
 
     // How new alerts reach the page:
     // - One tab per browser holds a live connection (/api/notifications/stream); the server sends "notify" the

@@ -7,6 +7,7 @@ import com.medizon.service.AppScheduleService;
 import com.medizon.service.BusinessException;
 import com.medizon.service.CurrentUser;
 import com.medizon.service.DeviceService;
+import com.medizon.service.NotificationService;
 import com.medizon.web.AppPageCache;
 import jakarta.servlet.http.HttpServletRequest;
 import jakarta.servlet.http.HttpServletResponse;
@@ -38,6 +39,7 @@ public class AppApi {
     private final DeviceService deviceService;
     private final CurrentUser currentUser;
     private final AppPageCache pageCache;
+    private final NotificationService notificationService;
 
     /** A sync token for this device (the app's WebView), and the account it belongs to. */
     @PostMapping("/link")
@@ -49,11 +51,15 @@ public class AppApi {
 
     /**
      * A page the app showed again from Back asks whether it's still current (AppPageCache): it refreshes when the key
-     * or version differs. Also a fresh CSRF token, since the kept page's may belong to an earlier session.
+     * or version differs. Also a fresh CSRF token, since the kept page's may belong to an earlier session, and the
+     * bell's number: reading notifications isn't a change that loads pages again, so a kept page shows the old one.
      */
     @GetMapping("/page-state")
     public Map<String, Object> pageState(HttpServletRequest request, CsrfToken csrf) {
-        return Map.of("key", pageCache.key(request), "version", pageCache.version(),
+        long unread = currentUser.find()
+                .map(u -> notificationService.unreadCount(u, u.isStaff() ? null : deviceService.find(u, request)))
+                .orElse(0L);
+        return Map.of("unread", unread, "key", pageCache.key(request), "version", pageCache.version(),
                 "versionBesidesCart", pageCache.versionBesidesCart(),
                 "csrfParam", csrf.getParameterName(), "csrf", csrf.getToken());
     }
