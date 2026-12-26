@@ -50,6 +50,7 @@ public class LiveUpdates implements PostInsertEventListener, PostUpdateEventList
     // Stamps start from the clock, so pages built before a restart still see later changes as newer.
     private final AtomicLong clock = new AtomicLong();
     private final Map<Long, Long> userStamps = new ConcurrentHashMap<>();
+    private final Map<Long, Long> cartStamps = new ConcurrentHashMap<>();
     private final AtomicLong staffStamp = new AtomicLong();
     private final AtomicLong everyoneStamp = new AtomicLong();
 
@@ -69,6 +70,14 @@ public class LiveUpdates implements PostInsertEventListener, PostUpdateEventList
 
     /** The newest change this user's pages show; a page built with an older one is out of date. */
     public long version(User user) {
+        return Math.max(versionBesidesCart(user), cartStamps.getOrDefault(user.getId(), 0L));
+    }
+
+    /**
+     * The newest change leaving out what's in the cart. A page older than {@link #version} but not than this only has
+     * old cart counts, which it can correct in place without loading again.
+     */
+    public long versionBesidesCart(User user) {
         long v = Math.max(userStamps.getOrDefault(user.getId(), 0L), everyoneStamp.get());
         return user.isStaff() ? Math.max(v, staffStamp.get()) : v;
     }
@@ -89,10 +98,12 @@ public class LiveUpdates implements PostInsertEventListener, PostUpdateEventList
         Long owner = ownerId(entity);
         boolean staff = STAFF_RECORDS.contains(type);
         boolean everyone = CATALOGUE.contains(type) && !byCustomer();
+        boolean cart = type == Cart.class || type == CartItem.class;
         if (owner == null && !staff) return;
 
         if (!TransactionSynchronizationManager.isSynchronizationActive()) {
-            changed(owner == null ? Set.of() : Set.of(owner), staff, everyone);
+            Set<Long> owners = owner == null ? Set.of() : Set.of(owner);
+            changed(cart ? Set.of() : owners, cart ? owners : Set.of(), staff, everyone);
             return;
         }
         // One signal per transaction, sent once it has committed (a rollback sends nothing)
@@ -104,22 +115,25 @@ public class LiveUpdates implements PostInsertEventListener, PostUpdateEventList
                 @Override
                 public void afterCompletion(int status) {
                     TransactionSynchronizationManager.unbindResourceIfPossible(PENDING_KEY);
-                    if (status == STATUS_COMMITTED) changed(fresh.users, fresh.staff, fresh.everyone);
+                    if (status == STATUS_COMMITTED) changed(fresh.users, fresh.carts, fresh.staff, fresh.everyone);
                 }
             });
             pending = fresh;
         }
-        if (owner != null) pending.users.add(owner);
+        if (owner != null) (cart ? pending.carts : pending.users).add(owner);
         pending.staff |= staff;
         pending.everyone |= everyone;
     }
 
-    private void changed(Set<Long> users, boolean staff, boolean everyone) {
+    private void changed(Set<Long> users, Set<Long> carts, boolean staff, boolean everyone) {
         long stamp = clock.updateAndGet(prev -> Math.max(prev + 1, System.currentTimeMillis()));
         users.forEach(id -> userStamps.merge(id, stamp, Math::max));
+        carts.forEach(id -> cartStamps.merge(id, stamp, Math::max));
         if (staff) staffStamp.accumulateAndGet(stamp, Math::max);
         if (everyone) everyoneStamp.accumulateAndGet(stamp, Math::max);
-        push.changed(users, staff, everyone, stamp);
+        Set<Long> told = new HashSet<>(users);
+        told.addAll(carts);
+        push.changed(told, staff, everyone, stamp);
     }
 
     /** The customer a record belongs to, following the links up to it (only through records already loaded). */
@@ -170,6 +184,7 @@ public class LiveUpdates implements PostInsertEventListener, PostUpdateEventList
 
     private static class Pending {
         final Set<Long> users = new HashSet<>();
+        final Set<Long> carts = new HashSet<>();
         boolean staff;
         boolean everyone;
     }

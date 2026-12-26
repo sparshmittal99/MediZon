@@ -2412,3 +2412,5 @@ fieldset.mz-set-group > legend { float: none; width: auto; }
 .mz-cam-shutter:disabled { opacity: .4; }
 .mz-cam-close { position: absolute; top: 1rem; right: 1rem; width: 2.75rem; height: 2.75rem; border: 0; border-radius: 50%;
     background: rgba(255, 255, 255, .15); color: #fff; font-size: 1.2rem; }
+/* Shown and hidden in place as the last line goes (medizon.js) */
+.mz-cart-page > [hidden], .mz-cart-count[hidden] { display: none !important; }

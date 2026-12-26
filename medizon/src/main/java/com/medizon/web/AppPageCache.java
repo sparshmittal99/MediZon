@@ -46,6 +46,10 @@ public class AppPageCache implements HandlerInterceptor {
 
     static final String CACHE_CONTROL = "private, no-cache";
 
+    /** A page fetched the moment a finger touches its link (app-nav.js): good for the tap that follows, no longer. */
+    static final String WARM_HEADER = "X-MZ-Warm";
+    static final String WARM_CACHE_CONTROL = "private, max-age=3";
+
     /** Views never kept: payment in progress, one-time codes, sign-in forms with single-use values. */
     private static final List<String> NEVER = List.of("auth/", "checkout", "payment", "wallet-add", "account-two-factor",
             "account-backup-codes", "error", "pdf/", "emails/");
@@ -62,7 +66,7 @@ public class AppPageCache implements HandlerInterceptor {
     public void postHandle(HttpServletRequest request, HttpServletResponse response, Object handler, ModelAndView mav) {
         if (mav == null || !keepable(request, response, mav)) return;
         // Set before the page is written, so Spring Security's no-store header writer leaves it alone
-        response.setHeader(HttpHeaders.CACHE_CONTROL, CACHE_CONTROL);
+        response.setHeader(HttpHeaders.CACHE_CONTROL, request.getHeader(WARM_HEADER) == null ? CACHE_CONTROL : WARM_CACHE_CONTROL);
         mav.addObject("appPageKey", key(request));
         mav.addObject("appPageVersion", version());
         // Whose page it is: shown again after signing out (or as someone else), it stays hidden until checked
@@ -105,5 +109,10 @@ public class AppPageCache implements HandlerInterceptor {
     /** The newest change the viewer's pages show (LiveUpdates); visitors see only catalogue changes. */
     public long version() {
         return currentUser.find().map(liveUpdates::version).orElseGet(liveUpdates::everyoneVersion);
+    }
+
+    /** {@link #version} without changes to the cart: a page behind only on those is corrected in place. */
+    public long versionBesidesCart() {
+        return currentUser.find().map(liveUpdates::versionBesidesCart).orElseGet(liveUpdates::everyoneVersion);
     }
 }

@@ -379,7 +379,7 @@
         const noBack = here === '/' || /^\/(login|register|forgot-password|verify-code|reset-password|checkout)(\/|$)/.test(here);
         let fromApp = false;
         try { fromApp = !!document.referrer && new URL(document.referrer).origin === location.origin; } catch (_) { /* bad referrer */ }
-        const canGoBack = fromApp && history.length > 1;
+        const canGoBack = fromApp && (window.navigation ? window.navigation.canGoBack : history.length > 1);
         if (up || (!noBack && !tabStart && canGoBack)) {
             navBack.hidden = false;
             navBack.addEventListener('click', () => {
@@ -494,6 +494,9 @@
         try { if (window.mzPageBusy && window.mzPageBusy()) return true; } catch (e) { return true; }
         return false;
     };
+    // A fresh copy of this page. A page with a key was opened with GET, so reload() can't resend a form, and it always
+    // asks the server: replace() may show the copy app-nav.js fetched a moment ago, which is the one that's out of date.
+    const again = () => { if (location.hash || meta('mz_page_key')) location.reload(); else location.replace(location.href); };
     // force: the page belongs to someone else or another location (only payment still holds it)
     const refresh = (force) => {
         if (force ? (refreshing || /\/(checkout|payment|wallet\/add)(\/|$)/.test(path)) : holdRefresh()) return false;
@@ -502,8 +505,7 @@
             sessionStorage.setItem(SOFT_KEY, location.href);
             sessionStorage.setItem(SOFT_KEY + '_y', String(Math.round(window.scrollY)));
         } catch (e) { /* refreshes anyway, from the top */ }
-        // A fresh GET of this address (never resends a form); with a #hash, replace() would only scroll
-        if (location.hash) location.reload(); else location.replace(location.href);
+        again();
         return true;
     };
 
@@ -525,7 +527,8 @@
         // Hidden by app-kept.js (someone else's page, or signed out since): it shows only once checked
         const hidden = !!(window.mzKept && window.mzKept.hidden());
         const show = () => { if (window.mzKept) window.mzKept.show(); };
-        const fresh = () => { if (!refresh(true)) location.replace(location.href); };
+        const fresh = () => { if (!refresh(true)) again(); };
+        if (window.mzKept && window.mzKept.passing()) return;      // on the way to an earlier screen
         fetch(base + 'api/app/page-state', { credentials: 'same-origin', cache: 'no-store', headers: { Accept: 'application/json' } })
             .then(r => (r.ok ? r.json() : null))
             .then(s => {
@@ -537,7 +540,14 @@
                 }
                 if (s.key !== pageKey) { fresh(); return; }
                 show();
-                if (Number(s.version) > Number(meta('mz_page_v') || 0)) {
+                const built = Number(meta('mz_page_v') || 0);
+                // Only the cart changed since: put the counts right where they are. The cart itself loads again.
+                if (Number(s.version) > built && Number(s.versionBesidesCart) <= built && path !== '/cart') {
+                    document.dispatchEvent(new CustomEvent('mz:cart-changed'));
+                    if (window.mzLive) window.mzLive.adopt(s.version);
+                    return;
+                }
+                if (Number(s.version) > built) {
                     let tries = 0;
                     const when = () => { if (!refresh() && ++tries < 60) setTimeout(when, 2000); };
                     when();
@@ -548,7 +558,8 @@
     };
     if (pageKey) {
         const nav = performance.getEntriesByType ? performance.getEntriesByType('navigation')[0] : null;
-        if (nav && nav.type === 'back_forward') checkKept();
+        // Also a page that came from the few-second head start (app-nav.js): something may have changed in between
+        if (nav && (nav.type === 'back_forward' || (nav.type === 'navigate' && nav.transferSize === 0))) checkKept();
         window.addEventListener('pageshow', (e) => { if (e.persisted) checkKept(); });
     }
     // Left open and untouched

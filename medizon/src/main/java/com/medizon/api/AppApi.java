@@ -54,6 +54,7 @@ public class AppApi {
     @GetMapping("/page-state")
     public Map<String, Object> pageState(HttpServletRequest request, CsrfToken csrf) {
         return Map.of("key", pageCache.key(request), "version", pageCache.version(),
+                "versionBesidesCart", pageCache.versionBesidesCart(),
                 "csrfParam", csrf.getParameterName(), "csrf", csrf.getToken());
     }
 

@@ -9,11 +9,15 @@ html { -webkit-tap-highlight-color: transparent; overscroll-behavior-y: none; }
     -webkit-user-select: none; user-select: none; -webkit-touch-callout: none;
 }
 
-/* Pages fade in, like moving between app screens (opacity only: a transform would break fixed elements) */
-@keyframes mz-app-in { from { opacity: 0; } to { opacity: 1; } }
-body { animation: mz-app-in .18s ease-out both; }
-/* A page that refreshed itself (app.js auto refresh) just appears in place */
-html.mz-soft body { animation: none; }
+/* The app's own copy of the font, preloaded by the layout: text is right from the first frame, on every screen.
+   The second file has the ₹ sign and accented letters. */
+@font-face { font-family: "Figtree"; font-weight: 400 800; font-display: block; src: url("fonts/figtree-ext.woff2") format("woff2");
+    unicode-range: U+0100-02BA, U+02BD-02C5, U+02C7-02CC, U+02CE-02D7, U+02DD-02FF, U+0304, U+0308, U+0329, U+1D00-1DBF, U+1E00-1E9F, U+1EF2-1EFF, U+2020, U+20A0-20AB, U+20AD-20C4, U+2113, U+2C60-2C7F, U+A720-A7FF; }
+@font-face { font-family: "Figtree"; font-weight: 400 800; font-display: block; src: url("fonts/figtree.woff2") format("woff2");
+    unicode-range: U+0000-00FF, U+0131, U+0152-0153, U+02BB-02BC, U+02C6, U+02DA, U+02DC, U+0304, U+0308, U+0329, U+2000-206F, U+20AC, U+2122, U+2191, U+2193, U+2212, U+2215, U+FEFF, U+FFFD; }
+
+/* Pages don't fade in: the new screen simply takes over from the loading one. Starting from invisible made every
+   screen blink once as it opened. */
 
 /* An app has no website footer */
 .mz-footer { display: none !important; }

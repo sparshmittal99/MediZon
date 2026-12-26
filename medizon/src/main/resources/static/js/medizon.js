@@ -212,7 +212,7 @@
     document.addEventListener('change', (e) => {
         const r = e.target;
         if (r.matches && r.matches('input[name="addressId"][form="placeOrder"]')) {
-            location.href = mzUrl('/checkout?address=' + encodeURIComponent(r.value));
+            location.replace(mzUrl('/checkout?address=' + encodeURIComponent(r.value)));
         }
     });
 
@@ -298,6 +298,7 @@
             adopt(v) { v = Number(v) || 0; if (v > version) version = v; },
         };
     })();
+    window.mzLive = live;
     const nativeFetch = window.fetch.bind(window);
     window.fetch = (...args) => nativeFetch(...args).then(res => {
         const v = res.headers.get('X-MZ-Live');
@@ -390,8 +391,9 @@
 
     const tabs = 'BroadcastChannel' in window ? new BroadcastChannel('mz-notify') : null;
 
+    let events = null, letGo = null;
     function listen() {
-        const events = new EventSource(mzUrl('/api/notifications/stream'));
+        events = new EventSource(mzUrl('/api/notifications/stream'));
         events.addEventListener('notify', () => { poll(); if (tabs) tabs.postMessage('notify'); });
         events.addEventListener('changed', (e) => { live.seen(e.data); if (tabs) tabs.postMessage({ changed: e.data }); });
         events.addEventListener('open', () => poll());       // catch up after a reconnect
@@ -399,20 +401,34 @@
 
     // Logged-in pages carry the bell; only those listen and poll.
     if (document.getElementById('mzBellCount')) {
-        poll();
+        // In the app, once the page has settled: it opens a new one for every screen, and those come first
+        const inApp = !!window.MediZonApp;
+        if (inApp) setTimeout(poll, 1200); else poll();
         setInterval(poll, 30000);
         if (tabs) tabs.onmessage = (e) => (e.data && e.data.changed ? live.seen(e.data.changed) : poll());
         document.addEventListener('visibilitychange', () => { if (!document.hidden) poll(); });
-        if (canElect) {
-            // Whichever tab gets the lock keeps the connection; when it closes, another tab takes over.
-            navigator.locks.request('mz-notify-leader', () => {
-                leader = true;
+        const connect = () => {
+            if (canElect) {
+                // Whichever tab gets the lock keeps the connection; when it closes, another tab takes over.
+                navigator.locks.request('mz-notify-leader', () => {
+                    leader = true;
+                    listen();
+                    return new Promise((done) => { letGo = done; });
+                });
+            } else if ('EventSource' in window) {
                 listen();
-                return new Promise(() => {});
-            });
-        } else if ('EventSource' in window) {
-            listen();
-        }
+            }
+        };
+        let starting = setTimeout(connect, inApp ? 1200 : 0);
+        // A page with an open connection can't be kept in memory for Back: let go on leaving, connect again on return
+        window.addEventListener('pagehide', () => {
+            clearTimeout(starting);
+            if (events) events.close();
+            if (letGo) letGo();
+            events = letGo = null;
+            leader = false;
+        });
+        window.addEventListener('pageshow', (e) => { if (e.persisted) { poll(); starting = setTimeout(connect, 300); } });
     }
 
     // ---- in-page confirm dialog for <form data-mz-confirm="..."> (replaces window.confirm) ----
@@ -485,28 +501,155 @@
         el._t = setTimeout(() => { el.hidden = true; }, 4000);
     }
 
-    async function setQty(box, qty) {
-        if (box.classList.contains('is-busy')) return;
+    // Cart changes show at once and are saved behind the scenes, one request at a time and in order. More taps on the
+    // same medicine while one is being saved become a single request for where they ended up, so none is lost.
+    const cartJobs = new Map();         // what to save -> its newest job
+    let cartWorking = null;
+    function saveCart(key, job) {
+        cartJobs.delete(key);
+        cartJobs.set(key, job);
+        if (!cartWorking) cartWorking = (async () => {
+            while (cartJobs.size) {
+                const [k, j] = cartJobs.entries().next().value;
+                cartJobs.delete(k);
+                let data = null, error = '';
+                try {
+                    const res = await mzFetch(j.path, { method: 'POST', body: JSON.stringify(j.body), keepalive: true });
+                    if (res.redirected) { cartJobs.clear(); location.href = res.url; return; }      // signed out: go to the login page
+                    data = await res.json();
+                    if (!res.ok) error = data.error || 'Could not update your cart.';
+                } catch (e) {
+                    error = 'Could not reach MediZon. Check your connection.';
+                }
+                if (error) { cartJobs.delete(k); j.fail(error); }
+                else j.done(data, cartJobs.has(k));     // true: a newer change to the same thing is waiting
+            }
+        })().finally(() => { cartWorking = null; });
+    }
+    window.mzCartBusy = () => !!cartWorking;
+    // Leaving with changes still waiting (the phone's Back): send them on the way out
+    window.addEventListener('pagehide', () => {
+        const left = [...cartJobs.values()];
+        cartJobs.clear();
+        left.forEach(j => mzFetch(j.path, { method: 'POST', body: JSON.stringify(j.body), keepalive: true }).catch(() => {}));
+    });
+    // Opening another page waits for the save (well under a second), so it never shows the cart from before
+    document.addEventListener('click', (e) => {
+        const a = e.target.closest && e.target.closest('a[href]');
+        if (!cartWorking || !a || a.target === '_blank' || a.dataset.bsToggle || e.ctrlKey || e.metaKey || e.shiftKey) return;
+        const url = new URL(a.href, location.href);
+        if (url.origin !== location.origin || (url.pathname === location.pathname && url.search === location.search)) return;
+        e.preventDefault();
+        e.stopImmediatePropagation();
+        if (window.mzLoader) window.mzLoader.open(url);
+        Promise.race([cartWorking, new Promise(ok => setTimeout(ok, 4000))]).then(() => a.click());
+    }, true);
+
+    const savedQty = new Map();         // medicine id -> the quantity the server last confirmed
+    const cartBoxes = (id) => document.querySelectorAll(`[data-mz-cart="${id}"]`);
+
+    /** Shows {@code qty} of a medicine everywhere on the page. */
+    function showQty(id, qty, message) {
+        cartBoxes(id).forEach(b => {
+            const row = b.closest('[data-mz-cart-row]');
+            if (qty === 0 && row) return;       // a cart line at zero goes, it never turns back into an "Add" button
+            renderQty(b, qty, message);
+            if (!row) return;
+            const total = row.querySelector('[data-mz-line-total]');
+            if (total && row.dataset.unit) total.textContent = rupees(Number(row.dataset.unit) * qty);
+            // All of it for one person: their count follows. Shared between people, the server says who gets the pack.
+            const alloc = row.querySelector('[data-mz-alloc]');
+            const on = alloc ? [...alloc.querySelectorAll('.mz-alloc-opt.is-on')] : [];
+            if (on.length === 1) renderAlloc(alloc, { [on[0].dataset.member]: qty }, qty);
+        });
+    }
+
+    function setQty(box, qty) {
+        const id = box.dataset.mzCart;
         const before = Number(box.dataset.qty || 0);
-        box.classList.add('is-busy');
-        try {
-            const res = await mzFetch('/api/cart/' + box.dataset.mzCart, { method: 'POST', body: JSON.stringify({ quantity: qty }) });
-            if (res.redirected) { location.href = res.url; return; }      // signed out: go to the login page
-            const data = await res.json();
-            if (!res.ok) { qtyError(box, data.error || 'Could not update your cart.'); return; }
-            const msg = data.quantity > before ? 'Added to cart' : 'Cart updated';
-            // A cart-page row at zero is removed outright, never turned back into an "Add" button
-            document.querySelectorAll(`[data-mz-cart="${box.dataset.mzCart}"]`).forEach(b => {
-                if (data.quantity === 0 && b.closest('[data-mz-cart-row]')) return;
-                renderQty(b, data.quantity, msg);
-            });
-            setBadge('mzCartCount', data.cartCount);
-            updateCartPage(box, data);
-        } catch (e) {
-            qtyError(box, 'Could not reach MediZon. Check your connection.');
-        } finally {
-            box.classList.remove('is-busy');
+        const want = Math.max(0, Math.min(qty, Math.max(Number(box.dataset.max || 0), before)));
+        if (want === before) return;
+        if (!savedQty.has(id)) savedQty.set(id, before);
+        const message = want > before ? 'Added to cart' : 'Cart updated';
+        showQty(id, want, message);
+        refreshCartExtras();
+        saveCart(id, {
+            path: '/api/cart/' + id, body: { quantity: want },
+            done(data, more) {
+                savedQty.set(id, data.quantity);
+                setBadge('mzCartCount', data.cartCount);
+                if (more) return;
+                savedQty.delete(id);
+                if (data.quantity !== want) showQty(id, data.quantity, message);
+                updateCartPage(box, data);
+            },
+            fail(error) {
+                const was = savedQty.get(id) ?? before;
+                savedQty.delete(id);
+                showQty(id, was);
+                refreshCartExtras();
+                qtyError(box, error);
+            },
+        });
+    }
+
+    /** The cart page's remove button, or - on the last pack: the line goes at once, the bill follows. */
+    function removeLine(row, id) {
+        if (row.dataset.mzGoing) return;
+        row.dataset.mzGoing = '1';
+        const still = document.documentElement.dataset.motion === 'reduce' || matchMedia('(prefers-reduced-motion: reduce)').matches;
+        const from = row.nextElementSibling;
+        const list = row.parentElement;
+        const drop = () => {
+            row.remove();
+            // The "Items unavailable" heading goes with its last line
+            const head = document.querySelector('.mz-cart-group');
+            if (head && !document.querySelector('.mz-cart-unavailable')) head.remove();
+            refreshCartExtras();
+            if (!document.querySelector('[data-mz-cart-row]')) showEmptyCart();
+        };
+        if (still || !row.animate) drop();
+        else {
+            const h = row.offsetHeight, gap = parseFloat(getComputedStyle(list).rowGap) || 0;
+            row.style.overflow = 'hidden';
+            row.style.pointerEvents = 'none';
+            row.animate([{ opacity: 1, height: h + 'px', marginBottom: '0px' }, { opacity: 0, height: h + 'px', marginBottom: '0px', offset: .4 },
+                { opacity: 0, height: '0px', minHeight: '0px', paddingTop: 0, paddingBottom: 0, borderWidth: 0, marginBottom: -gap + 'px' }],
+                { duration: 220, easing: 'ease-out', fill: 'forwards' }).finished.then(drop, drop);
         }
+        saveCart(id, {
+            path: '/api/cart/' + id, body: { quantity: 0 },
+            done(data) {
+                savedQty.delete(id);
+                setBadge('mzCartCount', data.cartCount);
+                const summary = document.querySelector('[data-mz-cart-summary]');
+                if (summary) updateCartPage(summary, data);
+            },
+            fail(error) {
+                savedQty.delete(id);
+                // Not removed after all: put the line back where it was
+                row.getAnimations().forEach(a => a.cancel());
+                row.style.overflow = row.style.pointerEvents = '';
+                delete row.dataset.mzGoing;
+                setTimeout(() => {
+                    if (!row.isConnected) list.insertBefore(row, from && from.isConnected ? from : null);
+                    showEmptyCart(false);
+                    cartBoxes(id).forEach(b => { b.querySelectorAll('.mz-qty-btn[data-step="-1"]').forEach(x => { x.disabled = false; }); });
+                    refreshCartExtras();
+                    alert(error);
+                }, 0);
+            },
+        });
+    }
+
+    /** The cart page with nothing in it, or back to the cart. */
+    function showEmptyCart(empty = true) {
+        const box = document.querySelector('[data-mz-cart-empty]'), full = document.querySelector('[data-mz-cart-full]');
+        if (!box || !full) return;
+        box.hidden = !empty;
+        full.hidden = empty;
+        document.querySelector('[data-mz-cart-count]')?.toggleAttribute('hidden', empty);
+        if (empty) window.scrollTo(0, 0);
     }
 
     /** On the cart page: refresh the row amount and the summary, and drop rows that reach zero. */
@@ -514,8 +657,7 @@
         const summary = document.querySelector('[data-mz-cart-summary]');
         if (!summary) return;
         const row = box.closest('[data-mz-cart-row]');
-        if (row && data.quantity === 0) row.remove();
-        if (data.empty) { location.reload(); return; }      // shows the "cart is empty" state
+        if (data.empty) return;     // nothing to add up: the last line shows the empty cart as it goes
         // A line that couldn't be delivered, or one that now moves to another store, is simplest shown fresh
         if (row && data.quantity > 0 && (row.classList.contains('mz-cart-unavailable') || !data.store)) { location.reload(); return; }
         const deliveries = summary.querySelector('[data-mz-deliveries]');
@@ -606,26 +748,21 @@
     refreshCartExtras();
 
     // ---- Cart: tick lines for checkout (partial checkout); the totals count ticked lines only ----
-    document.addEventListener('change', async (e) => {
+    document.addEventListener('change', (e) => {
         const one = e.target.closest('[data-mz-select]');
         const summary = document.querySelector('[data-mz-cart-summary]');
         if (!one || !summary) return;
         const want = one.checked;
         refreshCartExtras();
-        summary.classList.add('is-busy');
-        try {
-            const res = await mzFetch('/api/cart/' + one.dataset.mzSelect + '/selected', { method: 'POST', body: JSON.stringify({ selected: want }) });
-            if (res.redirected) { location.href = res.url; return; }
-            const data = await res.json();
-            if (!res.ok) throw new Error(data.error);
-            updateCartPage(summary, data);      // no row: just the bill, minimum order and checkout button
-        } catch (ex) {
-            one.checked = !want;                // put it back
-            refreshCartExtras();
-            alert('Could not update your selection. Check your connection and try again.');   // the app shows it as a pop-up
-        } finally {
-            summary.classList.remove('is-busy');
-        }
+        saveCart('tick ' + one.dataset.mzSelect, {
+            path: '/api/cart/' + one.dataset.mzSelect + '/selected', body: { selected: want },
+            done(data, more) { if (!more) updateCartPage(summary, data); },     // no row: just the bill, minimum order and checkout button
+            fail() {
+                one.checked = !want;            // put it back
+                refreshCartExtras();
+                alert('Could not update your selection. Check your connection and try again.');   // the app shows it as a pop-up
+            },
+        });
     });
 
     /** Below the admin's minimum order value: how much more to add, and checkout waits until it's reached. */
@@ -653,6 +790,11 @@
     }
 
     document.addEventListener('submit', (e) => {
+        if (e.target.matches('[data-mz-cart-remove]')) {
+            e.preventDefault();
+            removeLine(e.target.closest('[data-mz-cart-row]'), e.target.dataset.mzCartRemove);
+            return;
+        }
         const box = e.target.closest('[data-mz-cart]');
         if (!box || !e.target.matches('.mz-qty-add')) return;
         e.preventDefault();
@@ -776,12 +918,14 @@
 
     // The assistant can change the cart too; resync every stepper on the page when it does.
     document.addEventListener('mz:cart-changed', async () => {
-        if (!document.querySelector('[data-mz-cart]')) return;
+        if (!document.querySelector('[data-mz-cart], #mzCartCount')) return;
         try {
             const res = await fetch(mzUrl('/api/cart'), { credentials: 'same-origin' });
             if (!res.ok) return;
             const data = await res.json();
+            if (cartWorking) return;        // changed again meanwhile: what's on screen is newer
             document.querySelectorAll('[data-mz-cart]').forEach(b => renderQty(b, data.quantities[b.dataset.mzCart] || 0));
+            setBadge('mzCartCount', data.cartCount);
         } catch (e) { /* the next page load will show the right numbers */ }
     });
 
@@ -902,24 +1046,37 @@
         if (!pick && !stepBtn) return;
         const box = e.target.closest('[data-mz-alloc]');
         const opt = e.target.closest('.mz-alloc-opt');
-        if (!box || box.classList.contains('is-busy')) return;
+        if (!box) return;
+        const id = box.dataset.mzAlloc;
+        const packsNow = () => Object.fromEntries([...box.querySelectorAll('.mz-alloc-opt')].map(o => [o.dataset.member, Number(o.dataset.packs || 0)]));
+        const sum = (p) => Object.values(p).reduce((a, b) => a + b, 0);
+        const main = box.closest('[data-mz-cart-row]')?.querySelector('[data-mz-cart]');
+        // A pack just added is still being given to someone: decide from the settled split
+        if (cartWorking && main && Number(main.dataset.qty) !== sum(packsNow())) await cartWorking;
+        const was = packsNow();
         const packs = nextAllocation(box, opt, stepBtn ? Number(stepBtn.dataset.d) : 0);
         if (!packs) return;
-        box.classList.add('is-busy');
-        try {
-            const res = await mzFetch('/api/cart/' + box.dataset.mzAlloc + '/allocation', { method: 'POST', body: JSON.stringify({ packs }) });
-            if (res.redirected) { location.href = res.url; return; }
-            const data = await res.json();
-            if (!res.ok) { allocError(box, data.error || 'Could not save that.'); return; }
-            box.querySelector('.mz-qty-error').hidden = true;
-            document.querySelectorAll(`[data-mz-cart="${box.dataset.mzAlloc}"]`).forEach(b => renderQty(b, data.quantity, 'Cart updated'));
-            setBadge('mzCartCount', data.cartCount);
-            updateCartPage(box, data);
-        } catch (ex) {
-            allocError(box, 'Could not reach MediZon. Check your connection.');
-        } finally {
-            box.classList.remove('is-busy');
-        }
+        renderAlloc(box, packs, sum(packs));
+        cartBoxes(id).forEach(b => renderQty(b, sum(packs), 'Cart updated'));
+        const row = box.closest('[data-mz-cart-row]');
+        const total = row?.querySelector('[data-mz-line-total]');
+        if (total && row.dataset.unit) total.textContent = rupees(Number(row.dataset.unit) * sum(packs));
+        box.querySelector('.mz-qty-error').hidden = true;
+        saveCart(id, {
+            path: '/api/cart/' + id + '/allocation', body: { packs },
+            done(data, more) {
+                setBadge('mzCartCount', data.cartCount);
+                if (more) return;
+                cartBoxes(id).forEach(b => renderQty(b, data.quantity, 'Cart updated'));
+                updateCartPage(box, data);
+            },
+            fail(error) {
+                renderAlloc(box, was, sum(was));
+                cartBoxes(id).forEach(b => renderQty(b, sum(was)));
+                if (total && row.dataset.unit) total.textContent = rupees(Number(row.dataset.unit) * sum(was));
+                allocError(box, error);
+            },
+        });
     });
 
     // ---- plan form: show the fields for the chosen schedule; custom dates as removable chips ----

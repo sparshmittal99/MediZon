@@ -13,14 +13,15 @@
               th:text="${#lists.size(cart.items)} + (${#lists.size(cart.items) == 1} ? ' item' : ' items')">2 items</span>
     </div>
 
-    <div th:if="${cart.empty}" class="mz-cart-empty">
+    <!-- Always here: medizon.js shows it when the last line is removed, without loading the page again -->
+    <div th:hidden="${!cart.empty}" class="mz-cart-empty" data-mz-cart-empty>
         <span class="mz-cart-empty-ico"><i class="bi bi-bag" aria-hidden="true"></i></span>
         <h2 class="h5 mb-1">Your cart is empty</h2>
         <p class="text-muted mb-4">Add medicines and health essentials and they'll show up here.</p>
         <a th:href="@{/medicines}" class="btn btn-primary px-4">Browse medicines</a>
     </div>
 
-    <div class="row g-4" th:unless="${cart.empty}">
+    <div class="row g-4" th:unless="${cart.empty}" data-mz-cart-full>
         <div class="col-lg-8">
             <div class="mz-cart-list">
                 <!-- One card per line, the ones that can't be ordered right now first. data-mrp / data-unit feed the
@@ -50,7 +51,7 @@
                             <div class="mz-cart-title">
                                 <a class="mz-cart-name" th:href="@{/medicines/{id}(id=${i.medicine.id})}" th:text="${i.medicine.name}">Name</a>
                                 <div class="mz-cart-remove">
-                                    <form th:action="@{/cart/{id}/remove(id=${i.medicine.id})}" method="post">
+                                    <form th:action="@{/cart/{id}/remove(id=${i.medicine.id})}" method="post" th:attr="data-mz-cart-remove=${i.medicine.id}">
                                         <button class="mz-cart-del" type="submit" th:attr="aria-label='Remove ' + ${i.medicine.name}"
                                                 title="Remove"><i class="bi bi-trash3" aria-hidden="true"></i></button>
                                     </form>

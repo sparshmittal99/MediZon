@@ -99,7 +99,10 @@
             const next = box.querySelector('[data-mz-pay-view]');
             next.href = mzUrl(d.return);
             box.querySelector('[data-mz-pay-done-title]').focus();
-            setTimeout(() => { location.replace(next.href); }, 3200);
+            // In the app the page this was opened from comes back, instead of a second copy of it (app-nav.js)
+            const leave = () => (window.mzNav ? window.mzNav.land(next.href, true) : location.replace(next.href));
+            next.addEventListener('click', (e) => { e.preventDefault(); leave(); });
+            setTimeout(leave, 3200);
             return;
         }
         const n = placed.orderNumbers.length;
@@ -110,7 +113,9 @@
         view.href = mzUrl(placed.redirect);
         view.textContent = n > 1 ? 'View orders' : 'View order';
         box.querySelector('[data-mz-pay-done-title]').focus();
-        setTimeout(() => { location.href = view.href; }, 3200);
+        // The payment page is finished with: Back from the order doesn't return to it
+        view.addEventListener('click', (e) => { e.preventDefault(); location.replace(view.href); });
+        setTimeout(() => { location.replace(view.href); }, 3200);
     };
 
     const post = async (path, body) => {

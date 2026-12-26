@@ -137,7 +137,10 @@
         }, TURN_MS);
     };
 
-    const show = (kind, o = {}) => {
+    // The next screen is often here in a blink: only a wait worth showing brings up the skeleton
+    const GRACE_MS = 140;
+    const show = (kind, o) => { hide(); wait = setTimeout(draw, GRACE_MS, kind, o); };
+    const draw = (kind, o = {}) => {
         hide();
         const auth = kind === 'auth';
         const bar = auth ? '' : o.title
@@ -185,6 +188,7 @@
         clearInterval(turn);
         clearTimeout(slow);
         clearTimeout(wait);
+        wait = null;
         if (box) box.remove();
         if (pill) pill.remove();
         box = pill = null;
@@ -217,7 +221,7 @@
     };
 
     // Back to an earlier screen is usually instant (kept pages); the skeleton shows only if it isn't
-    const back = () => { hide(); wait = setTimeout(() => show('list', { title: 'MediZon', lines: ['Going back'] }), 350); };
+    const back = () => { hide(); wait = setTimeout(draw, 500, 'list', { title: 'MediZon', lines: ['Going back'] }); };
 
-    window.mzLoader = { open, submit, show, say, back, hide, active: () => !!(box || pill) };
+    window.mzLoader = { open, submit, show, say, back, hide, active: () => !!(box || pill || wait) };
 })();
