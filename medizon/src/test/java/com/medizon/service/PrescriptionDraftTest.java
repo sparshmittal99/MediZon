@@ -148,6 +148,17 @@ class PrescriptionDraftTest {
     }
 
     @Test
+    void removingOneTakesThePharmacistsAlertBack() {
+        Prescription p = draft(null);
+        p.setStatus(PrescriptionStatus.PENDING);
+        when(prescriptions.findByIdAndUser(5L, user)).thenReturn(Optional.of(p));
+
+        assertFalse(service.remove(user, 5L));
+
+        verify(staffAlerts).withdraw("/admin/prescriptions#rx-5");
+    }
+
+    @Test
     void oneLeftAtCheckoutCanBeSentByItself() {
         Prescription p = draft(null);
         p.setStatus(PrescriptionStatus.PENDING);

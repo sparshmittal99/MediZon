@@ -30,6 +30,9 @@ public class StaffAlerts {
         to.values().forEach(u -> notifications.notify(u, type, title, message, link));
     }
 
+    /** Takes back an alert whose {@code link} nothing is behind any more. */
+    public void withdraw(String link) { notifications.withdraw(link); }
+
     /** The accounts of one store; with {@code alsoAdmin}, the admin too. */
     public void notifyStore(Store store, boolean alsoAdmin, NotificationType type, String title, String message, String link) {
         Map<Long, User> to = new LinkedHashMap<>();

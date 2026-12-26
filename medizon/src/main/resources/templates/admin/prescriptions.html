@@ -18,7 +18,7 @@
     <div class="row g-3 mb-5">
         <div class="col-lg-6" th:each="p : ${pending}" th:with="sc=${scores[p.id]},rd=${readings[p.id]},cr=${corrected[p.id]},opened=${me.admin or p.wasOpenedBy(me)},
                      ord=${onOrder[p.id]},locked=${onOrder[p.id] != null and !me.admin}">
-            <div class="mz-panel h-100" th:classappend="${sc != null and sc.fastTrack} ? 'mz-rx-fast'" data-mz-rx-card>
+            <div class="mz-panel h-100" th:id="${'rx-' + p.id}" th:classappend="${sc != null and sc.fastTrack} ? 'mz-rx-fast'" data-mz-rx-card>
                 <div class="d-flex justify-content-between align-items-start gap-2 mb-2">
                     <div class="min-w-0">
                         <div class="fw-semibold" th:text="${p.patientName != null and p.patientName != ''} ? ${p.patientName} : 'Patient not named'"></div>

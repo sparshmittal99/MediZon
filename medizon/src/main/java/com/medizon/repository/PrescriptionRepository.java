@@ -33,16 +33,21 @@ public interface PrescriptionRepository extends JpaRepository<Prescription, Long
 
     /**
      * With the pharmacist, oldest first: sent for review, or uploaded at checkout for an order that was placed. One
-     * uploaded at checkout without an order placed is still only the customer's.
+     * uploaded at checkout without an order placed is still only the customer's, and one they removed is gone unless a
+     * placed order still waits for it.
      */
     @Query("""
-            select p from Prescription p where p.status = com.medizon.domain.PrescriptionStatus.PENDING and (p.checkoutUpload = false
-              or exists (select 1 from CustomerOrder o join o.awaitedPrescriptions a where a = p)) order by p.uploadedAt""")
+            select p from Prescription p where p.status = com.medizon.domain.PrescriptionStatus.PENDING and ((p.removed = false and (p.checkoutUpload = false
+              or exists (select 1 from CustomerOrder o join o.awaitedPrescriptions a where a = p)))
+              or exists (select 1 from CustomerOrder o join o.awaitedPrescriptions a where a = p
+                and o.status <> com.medizon.domain.OrderStatus.CANCELLED)) order by p.uploadedAt""")
     List<Prescription> findWithPharmacist();
 
     @Query("""
-            select count(p) from Prescription p where p.status = com.medizon.domain.PrescriptionStatus.PENDING and (p.checkoutUpload = false
-              or exists (select 1 from CustomerOrder o join o.awaitedPrescriptions a where a = p))""")
+            select count(p) from Prescription p where p.status = com.medizon.domain.PrescriptionStatus.PENDING and ((p.removed = false and (p.checkoutUpload = false
+              or exists (select 1 from CustomerOrder o join o.awaitedPrescriptions a where a = p)))
+              or exists (select 1 from CustomerOrder o join o.awaitedPrescriptions a where a = p
+                and o.status <> com.medizon.domain.OrderStatus.CANCELLED))""")
     long countWithPharmacist();
 
 

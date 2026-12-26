@@ -23,6 +23,9 @@ public interface NotificationRepository extends JpaRepository<Notification, Long
     Optional<Notification> findByIdAndUser(Long id, User user);
     long countByUserAndReadFalse(User user);
 
+    /** Everyone's alerts that open this link. Loaded and deleted one by one, so open pages hear of it (LiveUpdates). */
+    void deleteByLink(String link);
+
     /** Unread notifications newer than the id a browser tab has already seen, within a recent window. */
     List<Notification> findByUserAndReadFalseAndIdGreaterThanAndCreatedAtAfterOrderByIdAsc(User user, Long afterId,
                                                                                          LocalDateTime since);

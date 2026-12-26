@@ -85,12 +85,14 @@ public class PrescriptionService {
     /**
      * The customer removes a prescription, whatever its status. One never used for an order is deleted with its file;
      * one that was is archived instead (hidden from them and never used again) because the pharmacy must keep the
-     * prescriptions it dispensed against. Returns true when it was archived rather than deleted.
+     * prescriptions it dispensed against. Returns true when it was archived rather than deleted. The pharmacists' alert
+     * goes with it, unless a placed order still waits for it.
      */
     @Transactional
     public boolean remove(User user, Long id) {
         Prescription p = prescriptions.findByIdAndUser(id, user).filter(x -> !x.isRemoved())
                 .orElseThrow(() -> new NotFoundException("Prescription not found."));
+        if (orders.findAwaiting(p.getId(), OrderStatus.CANCELLED).isEmpty()) staffAlerts.withdraw(reviewLink(p));
         if (prescriptions.usedForOrders(p)) {
             p.setRemoved(true);
             return true;
@@ -203,9 +205,12 @@ public class PrescriptionService {
             String score = p.getAiScore() == null ? "" : " AI score " + p.getAiScore() + "/100.";
             staffAlerts.notify(Role.PHARMACIST, NotificationType.PRESCRIPTION_UPDATE,
                     p.isFastTrack() ? "Fast-track prescription to approve" : "Prescription to review",
-                    p.getUser().getFullName() + " uploaded a prescription" + doctor + score, "/admin/prescriptions");
+                    p.getUser().getFullName() + " uploaded a prescription" + doctor + score, reviewLink(p));
         });
     }
+
+    /** Where the pharmacist reviews it: its card on the list. Also how its alert is found again to take it back. */
+    static String reviewLink(Prescription p) { return "/admin/prescriptions#rx-" + p.getId(); }
 
     /** The customer's prescriptions, newest first, minus those they removed. */
     public List<Prescription> forUser(User user) {

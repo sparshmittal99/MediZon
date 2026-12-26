@@ -218,6 +218,10 @@ public class NotificationService {
         }).orElse("/notifications");
     }
 
+    /** Takes back everyone's alerts that open {@code link}: what they were about is gone. */
+    @Transactional
+    public void withdraw(String link) { notifications.deleteByLink(link); }
+
     @Transactional
     public void markAllRead(User user) { notifications.markAllRead(user); }
 
