@@ -105,10 +105,11 @@ public class PrescriptionService {
 
     /**
      * Sends drafts to the pharmacist. Each records what the customer has in the cart for its patient, so the
-     * pharmacist's list arrives pre-filled; then the pharmacists are alerted.
+     * pharmacist's list arrives pre-filled; then the pharmacists are alerted. {@code atCheckout}: they're for the order
+     * about to be placed, so they stay with the customer, unseen by the pharmacist, until it is ({@link #sendWithOrder}).
      */
     @Transactional
-    public List<Prescription> submit(User user, Map<Long, Note> notes) {
+    public List<Prescription> submit(User user, Map<Long, Note> notes, boolean atCheckout) {
         List<Prescription> sent = new ArrayList<>();
         notes.forEach((id, note) -> {
             Prescription p = prescriptions.findByIdAndUser(id, user).orElseThrow(() -> new NotFoundException("Prescription not found."));
@@ -125,12 +126,40 @@ public class PrescriptionService {
             }
             p.getRequestedPacks().clear();
             p.getRequestedPacks().putAll(requestedFromCart(user, p));
+            p.setCheckoutUpload(atCheckout);
             p.setStatus(PrescriptionStatus.PENDING);
             p.setUploadedAt(LocalDateTime.now());       // the queue counts from when it was sent
             sent.add(p);
         });
-        sent.forEach(p -> alertPharmacists(p.getId()));
+        if (!atCheckout) sent.forEach(p -> alertPharmacists(p.getId()));
         return sent;
+    }
+
+    /** The order these were uploaded for at checkout is placed: they go to the pharmacist now. */
+    @Transactional
+    public void sendWithOrder(List<Prescription> uploads) {
+        uploads.forEach(p -> {
+            p.setUploadedAt(LocalDateTime.now());       // the queue counts from when it was sent
+            alertPharmacists(p.getId());
+        });
+    }
+
+    /** Uploaded at checkout, but no order was placed with it: the pharmacist hasn't been sent it. */
+    @Transactional(readOnly = true)
+    public boolean isUnsent(Prescription p) {
+        return p.isCheckoutUpload() && p.getStatus() == PrescriptionStatus.PENDING && prescriptions.countOrdersAwaiting(p) == 0;
+    }
+
+    /** The customer sends one they uploaded at checkout for review by itself, without placing the order. */
+    @Transactional
+    public Prescription sendForReview(User user, Long id) {
+        Prescription p = prescriptions.findByIdAndUser(id, user).filter(x -> !x.isRemoved())
+                .orElseThrow(() -> new NotFoundException("Prescription not found."));
+        if (!isUnsent(p)) throw new BusinessException("This prescription has already been sent to the pharmacist.");
+        p.setCheckoutUpload(false);
+        p.setUploadedAt(LocalDateTime.now());
+        alertPharmacists(p.getId());
+        return p;
     }
 
     /**
@@ -184,14 +213,13 @@ public class PrescriptionService {
     }
 
     /**
-     * Uploaded at checkout and sent to the pharmacist, but not yet placed with an order: the next order placed with
-     * "Upload prescription" waits for these. Newest first.
+     * Uploaded and checked at checkout, but not yet placed with an order: the next order placed with "Upload
+     * prescription" takes these to the pharmacist and waits for them. Newest first.
      */
     @Transactional(readOnly = true)
     public List<Prescription> checkoutUploads(User user) {
         return forUser(user).stream()
-                .filter(p -> p.isCheckoutUpload() && p.getStatus() == PrescriptionStatus.PENDING)
-                .filter(p -> prescriptions.countOrdersAwaiting(p) == 0)
+                .filter(this::isUnsent)
                 .toList();
     }
 
@@ -222,7 +250,7 @@ public class PrescriptionService {
 
     /** Waiting for review: fast-track first, then by AI score (unscored last), oldest first within each. */
     public List<Prescription> pending() {
-        return prescriptions.findByStatusOrderByUploadedAtAsc(PrescriptionStatus.PENDING).stream()
+        return prescriptions.findWithPharmacist().stream()
                 .sorted(Comparator.comparing(Prescription::isFastTrack).reversed()
                         .thenComparing(Prescription::getAiScore, Comparator.nullsLast(Comparator.reverseOrder())))
                 .toList();
@@ -257,6 +285,7 @@ public class PrescriptionService {
         Prescription p = prescriptions.findById(id)
                 .orElseThrow(() -> new NotFoundException("Prescription not found."));
         if (p.getStatus() != PrescriptionStatus.PENDING) throw new BusinessException("This prescription has already been reviewed.");
+        if (isUnsent(p)) throw new BusinessException("The customer hasn't sent this prescription yet: their order wasn't placed.");
         if (approve && reviewer != null && !reviewer.isAdmin() && !p.wasOpenedBy(reviewer)) {
             throw new BusinessException("Open the prescription file and check it before approving.");
         }
@@ -579,7 +608,8 @@ public class PrescriptionService {
         Prescription p = prescriptions.findById(id).orElseThrow(() -> new NotFoundException("File not found."));
         boolean owner = p.getUser().getId().equals(viewer.getId());
         // Staff only see what the customer actually sent; an unsent upload is the customer's alone
-        boolean reviewer = (viewer.isAdmin() || viewer.is(Role.PHARMACIST)) && p.getStatus() != PrescriptionStatus.DRAFT;
+        boolean reviewer = (viewer.isAdmin() || viewer.is(Role.PHARMACIST)) && p.getStatus() != PrescriptionStatus.DRAFT
+                && !isUnsent(p);
         if (!reviewer && !owner) {
             throw new NotFoundException("File not found.");
         }

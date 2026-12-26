@@ -30,13 +30,26 @@ public interface PrescriptionRepository extends JpaRepository<Prescription, Long
     }
     List<Prescription> findByUserAndStatusOrderByReviewedAtDesc(User user, PrescriptionStatus status);
     Optional<Prescription> findByIdAndUser(Long id, User user);
-    List<Prescription> findByStatusOrderByUploadedAtAsc(PrescriptionStatus status);
+
+    /**
+     * With the pharmacist, oldest first: sent for review, or uploaded at checkout for an order that was placed. One
+     * uploaded at checkout without an order placed is still only the customer's.
+     */
+    @Query("""
+            select p from Prescription p where p.status = com.medizon.domain.PrescriptionStatus.PENDING and (p.checkoutUpload = false
+              or exists (select 1 from CustomerOrder o join o.awaitedPrescriptions a where a = p)) order by p.uploadedAt""")
+    List<Prescription> findWithPharmacist();
+
+    @Query("""
+            select count(p) from Prescription p where p.status = com.medizon.domain.PrescriptionStatus.PENDING and (p.checkoutUpload = false
+              or exists (select 1 from CustomerOrder o join o.awaitedPrescriptions a where a = p))""")
+    long countWithPharmacist();
+
 
     /** Approved ones, still shown to their owner, whose last valid day falls in this range (expiry reminders). */
     List<Prescription> findByStatusAndRemovedFalseAndValidUntilBetween(PrescriptionStatus status, java.time.LocalDate from,
                                                                        java.time.LocalDate to);
     List<Prescription> findTop30ByStatusInOrderByReviewedAtDesc(Collection<PrescriptionStatus> statuses);
-    long countByStatus(PrescriptionStatus status);
 
     /** Files still needed: drafts, pending and approved prescriptions, and ones rejected after {@code since}. */
     @Query("""

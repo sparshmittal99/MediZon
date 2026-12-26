@@ -204,6 +204,7 @@ public class OrderService {
                 o.getAwaitedPrescriptions().addAll(ready.uploads());
                 awaiting.add(o.getId());
             }
+            if (!awaiting.isEmpty()) prescriptionService.sendWithOrder(ready.uploads());     // now it's the pharmacist's
         }
         if (charge != null && !charge.isFree() && !placed.isEmpty()) {
             Order biggest = placed.get(0);              // createOrders puts the biggest first, with the delivery fee

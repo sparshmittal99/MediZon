@@ -62,7 +62,7 @@
                             <i class="bi bi-file-earmark-medical" aria-hidden="true"></i>
                             <a th:href="@{/prescriptions/{id}/file(id=${p.id})}" target="_blank" rel="noopener"
                                th:text="${#strings.isEmpty(p.originalFileName)} ? 'Prescription' : ${p.originalFileName}">rx.jpg</a>
-                            <span class="badge" th:classappend="${p.status.badge}" th:text="${p.status.label}">Awaiting review</span>
+                            <span class="badge text-bg-light border">Sent when you order</span>
                         </li>
                     </ul>
                     <form th:action="@{/prescriptions}" method="post" enctype="multipart/form-data" class="mz-rx-upload" data-mz-ai-busy>

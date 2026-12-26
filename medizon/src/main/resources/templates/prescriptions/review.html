@@ -7,8 +7,9 @@
 
 <main class="container mz-page">
     <h1 class="mz-page-title mb-1" th:text="${#lists.size(drafts) > 1} ? 'Check your prescriptions' : 'Check your prescription'">Check your prescription</h1>
-    <p class="text-muted mb-4">Nothing has been sent yet. Make sure each file is the right prescription, then send it to the
-        pharmacist. Uploaded the wrong file? Remove it.</p>
+    <p class="text-muted mb-4"><th:block th:if="${returnTo == null}">Nothing has been sent yet. Make sure each file is the right
+        prescription, then send it to the pharmacist.</th:block><th:block th:if="${returnTo != null}">Make sure each file is the
+        right prescription. The pharmacist gets it when you place your order.</th:block> Uploaded the wrong file? Remove it.</p>
 
     <!-- One form sends them all; each card's Remove button posts to its own address instead (formaction) -->
     <form th:action="@{/prescriptions/review}" method="post">
@@ -66,11 +67,13 @@
         </div>
 
         <div class="mz-panel d-flex flex-wrap align-items-center gap-3">
-            <p class="small text-muted mb-0 flex-grow-1">A pharmacist checks each prescription, usually within a few hours. Once
+            <p class="small text-muted mb-0 flex-grow-1" th:if="${returnTo == null}">A pharmacist checks each prescription, usually within a few hours. Once
                 it's approved, its medicines go into your cart under the right family member, and we'll let you know.</p>
+            <p class="small text-muted mb-0 flex-grow-1" th:if="${returnTo != null}">Once your order is placed, a pharmacist checks
+                it, usually within a few hours. The store confirms your order when it's approved.</p>
             <a th:href="@{/prescriptions}" class="btn btn-outline-primary">Upload another</a>
-            <button type="submit" class="btn btn-primary"><i class="bi bi-send me-1"></i><span
-                    th:text="${#lists.size(drafts) > 1} ? ('Send ' + ${#lists.size(drafts)} + ' for review') : 'Send for review'">Send for review</span></button>
+            <button type="submit" class="btn btn-primary"><i class="bi me-1" th:classappend="${returnTo != null} ? 'bi-check2' : 'bi-send'"></i><span
+                    th:text="${returnTo != null} ? 'Use for this order' : (${#lists.size(drafts) > 1} ? ('Send ' + ${#lists.size(drafts)} + ' for review') : 'Send for review')">Send for review</span></button>
         </div>
     </form>
 </main>

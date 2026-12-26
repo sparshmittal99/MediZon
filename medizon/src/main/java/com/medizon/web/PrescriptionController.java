@@ -47,7 +47,10 @@ public class PrescriptionController {
 
     @GetMapping
     public String list(Model model) {
-        model.addAttribute("prescriptions", prescriptionService.forUser(currentUser.get()));
+        List<Prescription> mine = prescriptionService.forUser(currentUser.get());
+        model.addAttribute("prescriptions", mine);
+        model.addAttribute("unsent", mine.stream().filter(prescriptionService::isUnsent).map(Prescription::getId)
+                .collect(java.util.stream.Collectors.toSet()));
         model.addAttribute("aiEnabled", scanService.isEnabled());
         model.addAttribute("maxFiles", PrescriptionService.MAX_FILES);
         return "prescriptions/list";
@@ -96,21 +99,33 @@ public class PrescriptionController {
         return "prescriptions/review";
     }
 
-    /** Sends the drafts to the pharmacist, with the doctor's name and notes the customer added to each. */
+    /**
+     * Sends the drafts to the pharmacist, with the doctor's name and notes the customer added to each. From checkout
+     * they're only kept for the order: the pharmacist gets them when it's placed.
+     */
     @PostMapping("/review")
     public String send(@RequestParam(name = "id", required = false) List<Long> ids, @RequestParam Map<String, String> form,
                        @RequestParam(required = false) String returnTo, RedirectAttributes ra) {
         if (ids == null || ids.isEmpty()) throw new BusinessException("There's nothing to send.");
         Map<Long, PrescriptionService.Note> notes = new LinkedHashMap<>();
         ids.forEach(id -> notes.put(id, new PrescriptionService.Note(form.get("doctorName_" + id), form.get("notes_" + id))));
-        List<Prescription> sent = prescriptionService.submit(currentUser.get(), notes);
+        List<Prescription> sent = prescriptionService.submit(currentUser.get(), notes, "checkout".equals(returnTo));
         if ("checkout".equals(returnTo)) {
-            ra.addFlashAttribute("success", (sent.size() == 1 ? "Prescription uploaded." : sent.size() + " prescriptions uploaded."));
+            ra.addFlashAttribute("success", (sent.size() == 1 ? "Prescription uploaded." : sent.size() + " prescriptions uploaded.")
+                    + " The pharmacist gets " + (sent.size() == 1 ? "it" : "them") + " when you place your order.");
             return "redirect:/checkout";
         }
         ra.addFlashAttribute("success", (sent.size() == 1 ? "Prescription sent" : sent.size() + " prescriptions sent")
                 + " to the pharmacist. Once approved, the medicines go into your cart and we'll let you know.");
         return sent.size() == 1 ? "redirect:/prescriptions/" + sent.get(0).getId() : "redirect:/prescriptions";
+    }
+
+    /** One uploaded at checkout for an order that wasn't placed, sent to the pharmacist by itself. */
+    @PostMapping("/{id}/send")
+    public String sendForReview(@PathVariable Long id, RedirectAttributes ra) {
+        prescriptionService.sendForReview(currentUser.get(), id);
+        ra.addFlashAttribute("success", "Prescription sent to the pharmacist. Once approved, the medicines go into your cart and we'll let you know.");
+        return "redirect:/prescriptions/" + id;
     }
 
     /** Removes an upload that hasn't been sent, e.g. the wrong file. */
@@ -138,6 +153,7 @@ public class PrescriptionController {
         if (p.getStatus() == PrescriptionStatus.DRAFT) return "redirect:/prescriptions/review";
         Optional<PrescriptionReading> reading = scanService.current(p);
         model.addAttribute("p", p);
+        model.addAttribute("unsent", prescriptionService.isUnsent(p));
         model.addAttribute("aiEnabled", scanService.isEnabled());
         model.addAttribute("reading", reading.orElse(null));
         reading.ifPresent(r -> {

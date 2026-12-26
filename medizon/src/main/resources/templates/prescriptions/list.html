@@ -45,7 +45,8 @@
                             <div class="small" th:if="${p.patientName != null and p.patientName != ''}">
                                 <i class="bi bi-person me-1" aria-hidden="true"></i><span th:text="'Patient: ' + ${p.patientName}"></span></div>
                         </td>
-                        <td data-label="Status"><span class="badge" th:classappend="${p.status.badge}" th:text="${p.status.label}"></span>
+                        <td data-label="Status"><span class="badge" th:classappend="${#sets.contains(unsent, p.id)} ? 'text-bg-light border' : ${p.status.badge}"
+                                  th:text="${#sets.contains(unsent, p.id)} ? 'Not sent yet' : ${p.status.label}"></span>
                             <span th:if="${p.legacy}" class="badge text-bg-secondary"
                                   title="Approved before medicines were recorded on prescriptions. Upload a new one to order.">Can't be used for orders</span>
                             <span th:if="${p.status.name() == 'APPROVED' and !p.legacy and !p.valid}" class="badge text-bg-secondary">Expired</span></td>

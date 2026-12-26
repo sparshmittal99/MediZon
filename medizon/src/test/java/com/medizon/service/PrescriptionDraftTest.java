@@ -111,12 +111,56 @@ class PrescriptionDraftTest {
         when(prescriptions.findById(5L)).thenReturn(Optional.of(p));      // for the pharmacists' alert
         when(cartItems.findByUserOrderByIdAsc(user)).thenReturn(List.of());
 
-        service.submit(user, Map.of(5L, new PrescriptionService.Note("Dr. Ambrose", "  ")));
+        service.submit(user, Map.of(5L, new PrescriptionService.Note("Dr. Ambrose", "  ")), false);
 
         assertEquals(PrescriptionStatus.PENDING, p.getStatus());
         assertEquals("Ambrose", p.getDoctorName());
         assertNull(p.getNotes());
         verify(staffAlerts).notify(eq(Role.PHARMACIST), any(), anyString(), anyString(), anyString());
+    }
+
+    @Test
+    void atCheckoutThePharmacistHearsOnlyOnceTheOrderIsPlaced() {
+        Prescription p = draft(null);
+        user.setFullName("Sparsh");
+        when(prescriptions.findByIdAndUser(5L, user)).thenReturn(Optional.of(p));
+        when(prescriptions.findById(5L)).thenReturn(Optional.of(p));
+        when(prescriptions.findByUserOrderByUploadedAtDesc(user)).thenReturn(List.of(p));
+        User pharmacist = new User();
+        pharmacist.setId(9L);
+        pharmacist.setRole(Role.PHARMACIST);
+        user.setId(1L);
+
+        service.submit(user, Map.of(5L, new PrescriptionService.Note(null, null)), true);
+
+        assertTrue(service.isUnsent(p));
+        assertEquals(List.of(p), service.checkoutUploads(user));          // kept for the order
+        verifyNoInteractions(staffAlerts);
+        assertThrows(NotFoundException.class, () -> service.getForViewer(5L, pharmacist));
+        assertThrows(BusinessException.class, () -> service.review(5L, false, "no", null, null, null));
+
+        service.sendWithOrder(List.of(p));
+        when(prescriptions.countOrdersAwaiting(p)).thenReturn(1L);
+
+        verify(staffAlerts, times(1)).notify(eq(Role.PHARMACIST), any(), anyString(), anyString(), anyString());
+        assertFalse(service.isUnsent(p));
+        assertSame(p, service.getForViewer(5L, pharmacist));
+    }
+
+    @Test
+    void oneLeftAtCheckoutCanBeSentByItself() {
+        Prescription p = draft(null);
+        p.setStatus(PrescriptionStatus.PENDING);
+        p.setCheckoutUpload(true);
+        user.setFullName("Sparsh");
+        when(prescriptions.findByIdAndUser(5L, user)).thenReturn(Optional.of(p));
+        when(prescriptions.findById(5L)).thenReturn(Optional.of(p));
+
+        service.sendForReview(user, 5L);
+
+        assertFalse(p.isCheckoutUpload());          // approving it fills the cart, as from the Prescriptions page
+        verify(staffAlerts).notify(eq(Role.PHARMACIST), any(), anyString(), anyString(), anyString());
+        assertThrows(BusinessException.class, () -> service.sendForReview(user, 5L));     // once
     }
 
     @Test

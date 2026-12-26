@@ -87,7 +87,7 @@ public class AdminController {
         model.addAttribute("refunded", returnService.totalRefunded());
         model.addAttribute("returnsToReview", returnService.countAwaitingReview());
         model.addAttribute("today", salesReport.day(LocalDate.now()));
-        model.addAttribute("pendingRx", prescriptionRepository.countByStatus(PrescriptionStatus.PENDING));
+        model.addAttribute("pendingRx", prescriptionRepository.countWithPharmacist());
         model.addAttribute("autoOrders", orderRepository.countBySource(OrderSource.AUTO_REORDER));
         model.addAttribute("activePlans", planRepository.countByActiveTrue());
         model.addAttribute("recentOrders", orderRepository.findTop8ByUserRoleOrderByCreatedAtDesc(Role.CUSTOMER));

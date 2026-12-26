@@ -571,7 +571,7 @@ public class AssistantTools {
         out.put("orders_to_confirm", orderRepository.countByUserRoleAndStatus(Role.CUSTOMER, OrderStatus.PLACED));
         out.put("orders_to_ship", orderRepository.countByUserRoleAndStatus(Role.CUSTOMER, OrderStatus.CONFIRMED));
         out.put("orders_in_transit", orderRepository.countByUserRoleAndStatus(Role.CUSTOMER, OrderStatus.SHIPPED));
-        out.put("prescriptions_pending", prescriptionRepository.countByStatus(PrescriptionStatus.PENDING));
+        out.put("prescriptions_pending", prescriptionRepository.countWithPharmacist());
         out.put("low_stock", storeCatalog.lowStock(null).stream()
                 .map(i -> Map.of("id", i.getMedicine().getId(), "name", i.getMedicine().getName(), "store", i.getStore().getName(),
                         "stock", i.getStock())).toList());
